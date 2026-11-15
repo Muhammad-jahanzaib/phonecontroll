@@ -146,6 +146,9 @@ def capture_frame(serial, max_size=DEFAULT_SIZE, quality=DEFAULT_QUALITY):
 class ScreenStreamer:
     def __init__(self):
         self.streams = {}  # serial -> session dict
+        # Set by app.py: input_gate(serial, message, actor) -> True to allow a tap / swipe / key / text
+        self.input_gate = None
+        self.actor_provider = None
         self.lock = threading.Lock()
         self.sock = None
 
@@ -240,6 +243,7 @@ class ScreenStreamer:
             logger.info(f"WebSocket connection established for device {serial}")
             session = self.create_session(serial)
             session['mode'] = 'jpeg' if request.args.get('mode') == 'jpeg' else 'h264'
+            who = self.actor_provider() if self.actor_provider else {'username': 'local', 'role': 'admin', 'groups': []}
 
             old_ws = session.get('ws')
             if old_ws is not None and old_ws is not ws:
@@ -259,7 +263,7 @@ class ScreenStreamer:
                 while session['active'] and session.get('ws') is ws:
                     message = ws.receive(timeout=1)
                     if message:
-                        self.handle_client_message(serial, message)
+                        self.handle_client_message(serial, message, ws, who)
             except Exception as e:
                 logger.info(f"WebSocket closed for {serial}: {e}")
             finally:
@@ -428,11 +432,20 @@ class ScreenStreamer:
 
     # ---------- input ----------
 
-    def handle_client_message(self, serial, message):
+    def handle_client_message(self, serial, message, ws=None, who=None):
         """Handle incoming WebSocket messages (touch events, etc.)"""
         try:
             data = json.loads(message)
             action = data.get('action')
+            if action not in ('touch', 'swipe', 'key', 'text'):
+                return
+            if self.input_gate is not None and not self.input_gate(serial, data, who or {}):
+                if ws is not None:
+                    try:
+                        ws.send(json.dumps({'type': 'denied', 'message': 'Input blocked: no permission, or the phone is in use'}))
+                    except Exception:
+                        pass
+                return
 
             if action == 'touch':
                 self.send_touch_event(serial, int(data['x']), int(data['y']))

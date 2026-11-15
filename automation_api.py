@@ -7,8 +7,10 @@ and saved workflows. The work itself is done by ui_engine.py.
 import json
 import logging
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 
+import auth_telemetry as auth
+import governance
 import ui_engine
 from database import Phone, Session, Workflow
 
@@ -40,7 +42,8 @@ def resolve_targets(data):
     """
     online = online_serials()
     if data.get('all_online'):
-        return sorted(online), []
+        # Only the phones this user is allowed to control
+        return sorted(auth.controllable_serials(online)), []
     if data.get('group'):
         db_session = Session()
         try:
@@ -78,7 +81,15 @@ def group_action():
     if not targets and not offline:
         return jsonify({'success': False, 'error': 'No phones selected (serials, group or all_online)'}), 400
 
-    results = ui_engine.run_group_action(targets, action) + offline_results(offline)
+    g.audit_done = True   # governance writes one audit row per phone
+    try:
+        results = governance.run_group_action(auth.actor_name(), targets, action) + offline_results(offline)
+    except governance.app_inspector.InspectorError as e:
+        governance.audit(auth.actor_name(), None, f"action.{action.get('type')}", False, governance.describe_action(action), str(e))
+        return jsonify({'success': False, 'error': str(e)}), 403
+    for serial in offline:
+        governance.audit(auth.actor_name(), serial, f"action.{action.get('type')}", False,
+                         governance.describe_action(action), 'Device not connected')
     if targets:
         ui_engine.recorder.record(action)
     summary = summarize(results)
@@ -236,7 +247,22 @@ def _run(steps, data, workflow=None):
     targets, offline = resolve_targets(data)
     if not targets and not offline:
         return jsonify({'success': False, 'error': 'No phones selected (serials, group or all_online)'}), 400
-    results = ui_engine.run_workflow(targets, steps) + offline_results(offline)
+    g.audit_done = True   # governance writes the audit rows
+    label = f"workflow {workflow['name']}" if workflow else 'workflow (unsaved)'
+    try:
+        governance.check_steps_allowed(steps)
+    except governance.GovernanceError as e:
+        governance.audit(auth.actor_name(), None, 'workflow.run', False, label, str(e))
+        return jsonify({'success': False, 'error': str(e)}), e.code
+
+    if governance.approval_required():
+        approval = governance.create_approval(auth.actor_name(), label, steps, targets + offline)
+        return jsonify({'success': True, 'approval_required': True, 'approval': approval,
+                        'message': 'Approval mode is on. The run starts when it is approved.'}), 202
+
+    results = governance.run_workflow(auth.actor_name(), targets, steps, label) + offline_results(offline)
+    for serial in offline:
+        governance.audit(auth.actor_name(), serial, 'workflow.run', False, label, 'Device not connected')
     summary = summarize(results)
     response = {'success': summary['failed'] == 0, 'summary': summary, 'results': results}
     if workflow:

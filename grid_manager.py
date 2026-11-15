@@ -17,6 +17,7 @@ import time
 from flask import Blueprint, Response, jsonify, request
 
 from database import Session, Phone
+import auth_telemetry
 from screen_streamer import capture_frame
 from scrcpy_client import H264Decoder, ScrcpyError, ScrcpyVideoSession
 
@@ -284,8 +285,10 @@ def grid_config():
 
 @grid_bp.route('/api/grid/devices')
 def grid_devices():
-    devices = grid_manager.devices(request.args.get('group') or None)
-    groups = sorted({d['group'] for d in grid_manager.devices()})
+    visible = [d for d in grid_manager.devices() if auth_telemetry.can_view(d['serial'])]
+    wanted = request.args.get('group') or None
+    devices = [d for d in visible if not wanted or d['group'] == wanted]
+    groups = sorted({d['group'] for d in visible})
     return jsonify({
         'devices': devices,
         'groups': groups,

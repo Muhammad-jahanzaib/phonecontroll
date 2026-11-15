@@ -8,3 +8,5 @@ Pillow
 av
 uiautomator2>=3.7
 mcp>=2
+APScheduler<4
+Flask-Login

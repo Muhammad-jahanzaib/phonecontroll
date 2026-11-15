@@ -108,6 +108,10 @@ class InspectorError(RuntimeError):
     pass
 
 
+# Set by governance.py: called with the package before any launch, raises InspectorError to refuse
+launch_guard = None
+
+
 def adb_shell(serial, *args, timeout=20):
     result = subprocess.run(['adb', '-s', serial, 'shell', *args],
                             capture_output=True, text=True, timeout=timeout)
@@ -181,6 +185,8 @@ def list_apps(serial, include_system=False):
 
 def launch_app(serial, package):
     validate_package(package)
+    if launch_guard is not None:
+        launch_guard(package)
     if not is_installed(serial, package):
         raise InspectorError(f'{package} is not installed on this phone')
     out = adb_shell(serial, 'monkey', '-p', package, '-c', 'android.intent.category.LAUNCHER', '1')
@@ -218,7 +224,8 @@ def _app_action(serial, package, action, label):
     except subprocess.TimeoutExpired:
         return jsonify({'success': False, 'error': 'Phone did not answer in time'}), 504
     except InspectorError as e:
-        code = 400 if 'Invalid package' in str(e) else 404 if 'not installed' in str(e) else 502
+        code = (400 if 'Invalid package' in str(e) else 404 if 'not installed' in str(e)
+                else 403 if 'allowed-apps' in str(e) else 502)
         return jsonify({'success': False, 'error': str(e)}), code
 
 

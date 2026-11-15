@@ -47,6 +47,7 @@ ACTION_FIELDS = {
     'launch_app': ('package',),
     'stop_app': ('package',),
     'wait': ('seconds',),
+    'set_clipboard': ('text',),
 }
 ELEMENT_ACTIONS = ('tap_element', 'type_element', 'wait_element')
 
@@ -277,6 +278,11 @@ def run_action(serial, action, ready=None):
         elif kind == 'wait':
             go()
             time.sleep(float(action['seconds']))
+
+        elif kind == 'set_clipboard':
+            d = device(serial)
+            go()
+            d.set_clipboard(str(action['text']))
 
         result['success'] = True
     except (ActionError, app_inspector.InspectorError) as e:

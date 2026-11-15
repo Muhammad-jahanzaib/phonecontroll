@@ -11,7 +11,8 @@ Run:   venv/bin/python mcp_server.py          (stdio transport)
 Client config example:
   {"mcpServers": {"phonedesk": {
       "command": "/Users/mac/Desktop/PhoneDesk/venv/bin/python",
-      "args": ["/Users/mac/Desktop/PhoneDesk/mcp_server.py"]}}}
+      "args": ["/Users/mac/Desktop/PhoneDesk/mcp_server.py"],
+      "env": {"PHONEDESK_TOKEN": "<API token, only needed when login is on>"}}}}
 
 Targets: every tool that acts on phones takes `serials` (list of serial
 numbers), or `group` (a PhoneDesk group name), or all_online=True.
@@ -29,6 +30,8 @@ except ImportError:                                      # mcp 1.x
     from mcp.server.fastmcp import FastMCP as MCPServer
 
 BASE_URL = os.environ.get('PHONEDESK_URL', 'http://127.0.0.1:8730').rstrip('/')
+# Needed once login is turned on: an API token made in the Team & Health tab
+TOKEN = os.environ.get('PHONEDESK_TOKEN', '').strip()
 
 mcp = MCPServer(
     'phonedesk',
@@ -41,8 +44,10 @@ mcp = MCPServer(
 
 def api(method, path, body=None, timeout=300):
     data = json.dumps(body).encode() if body is not None else None
-    request = urllib.request.Request(BASE_URL + path, data=data, method=method,
-                                     headers={'Content-Type': 'application/json'})
+    headers = {'Content-Type': 'application/json'}
+    if TOKEN:
+        headers['Authorization'] = f'Bearer {TOKEN}'
+    request = urllib.request.Request(BASE_URL + path, data=data, method=method, headers=headers)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read().decode() or '{}')
@@ -152,6 +157,20 @@ def stop_app(package: str, serials: list[str] | None = None, group: str | None =
     """Force-stop an app by package name on the chosen phones."""
     return api('POST', '/api/group/action',
                {**targets(serials, group, all_online), 'action': {'type': 'stop_app', 'package': package}})
+
+
+@mcp.tool()
+def set_clipboard(text: str, serials: list[str] | None = None, group: str | None = None,
+                  all_online: bool = False) -> dict:
+    """Put text on the clipboard of the chosen phones."""
+    return api('POST', '/api/group/action',
+               {**targets(serials, group, all_online), 'action': {'type': 'set_clipboard', 'text': text}})
+
+
+@mcp.tool()
+def get_clipboard(serial: str) -> dict:
+    """Read the clipboard text of one phone."""
+    return api('GET', f'/api/device/{urllib.parse.quote(serial)}/clipboard')
 
 
 @mcp.tool()

@@ -1008,6 +1008,49 @@
 
         .auto-pass { color: #17733a; font-weight: 700; }
         .auto-fail { color: #c0392b; font-weight: 700; }
+
+        /* Phases 4 to 6: shared layout */
+        .pd-grid {
+            display: grid;
+            gap: 12px;
+            align-items: start;
+        }
+
+        .pd-grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+        .pd-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+        @media (max-width: 1100px) {
+            .pd-grid-2, .pd-grid-3 { grid-template-columns: 1fr; }
+        }
+
+        .th-warn { color: #b26a00; font-weight: 600; }
+
+        .header {
+            position: relative;
+        }
+
+        .user-badge {
+            position: absolute;
+            top: 16px;
+            right: 20px;
+            display: none;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.9em;
+        }
+
+        .user-badge button {
+            padding: 5px 12px;
+            border: 1px solid rgba(255,255,255,0.7);
+            border-radius: 6px;
+            background: transparent;
+            color: white;
+            cursor: pointer;
+        }
+
+        .tab-bar {
+            flex-wrap: wrap;
+        }
     </style>
 </head>
 <body>
@@ -1015,12 +1058,19 @@
         <div class="header">
             <h1>PhoneDesk</h1>
             <p>Android Device Management Dashboard</p>
+            <div class="user-badge" id="user-badge">
+                <span id="user-badge-text"></span>
+                <button type="button" onclick="logout()">Sign out</button>
+            </div>
         </div>
         
         <div class="tab-bar">
             <button class="tab-btn active" id="tab-btn-devices" onclick="switchTab('devices')">Devices</button>
             <button class="tab-btn" id="tab-btn-grid" onclick="switchTab('grid')">Grid View</button>
             <button class="tab-btn" id="tab-btn-automation" onclick="switchTab('automation')">Automation</button>
+            <button class="tab-btn" id="tab-btn-schedules" onclick="switchTab('schedules')">Schedules</button>
+            <button class="tab-btn" id="tab-btn-governance" onclick="switchTab('governance')">Governance</button>
+            <button class="tab-btn" id="tab-btn-team" onclick="switchTab('team')">Team &amp; Health</button>
         </div>
 
         <div id="tab-devices">
@@ -1122,6 +1172,10 @@
                 </div>
             </div>
         </div>
+
+        <div id="tab-schedules" style="display: none;"></div>
+        <div id="tab-governance" style="display: none;"></div>
+        <div id="tab-team" style="display: none;"></div>
     </div>
     
     <div id="toast" class="toast"></div>
@@ -1540,25 +1594,49 @@
         }
         
         // Tabs
+        const TAB_MODULES = {
+            grid: 'PhoneDeskGrid',
+            automation: 'PhoneDeskAutomation',
+            schedules: 'PhoneDeskSchedules',
+            governance: 'PhoneDeskGovernance',
+            team: 'PhoneDeskTeam'
+        };
+
         function switchTab(name) {
-            ['devices', 'grid', 'automation'].forEach((tab) => {
+            ['devices'].concat(Object.keys(TAB_MODULES)).forEach((tab) => {
                 document.getElementById('tab-' + tab).style.display = tab === name ? '' : 'none';
                 document.getElementById('tab-btn-' + tab).classList.toggle('active', tab === name);
+                const module = window[TAB_MODULES[tab]];
+                if (module) {
+                    if (tab === name) {
+                        module.start();
+                    } else {
+                        module.stop();
+                    }
+                }
             });
             document.querySelector('.container').classList.toggle('wide', name !== 'devices');
-            if (window.PhoneDeskGrid) {
-                if (name === 'grid') {
-                    window.PhoneDeskGrid.start();
-                } else {
-                    window.PhoneDeskGrid.stop();
+        }
+
+        async function logout() {
+            await fetch('/api/auth/logout', { method: 'POST' });
+            window.location.href = '/login';
+        }
+
+        // Show who is signed in (only when login is turned on)
+        async function loadAuthStatus() {
+            try {
+                const status = await fetch('/api/auth/status').then(r => r.json());
+                if (window.PD) {
+                    window.PD.authEnabled = status.auth_enabled;
+                    window.PD.user = status.user;
                 }
-            }
-            if (window.PhoneDeskAutomation) {
-                if (name === 'automation') {
-                    window.PhoneDeskAutomation.start();
-                } else {
-                    window.PhoneDeskAutomation.stop();
+                if (status.auth_enabled && status.user) {
+                    document.getElementById('user-badge-text').textContent = `${status.user.username} (${status.user.role})`;
+                    document.getElementById('user-badge').style.display = 'flex';
                 }
+            } catch (e) {
+                console.error('Auth status failed:', e);
             }
         }
 
@@ -1649,7 +1727,32 @@
         const STREAM_CANVAS_H = 740;
         let activeStreamSocket = null;
 
+        let streamLockTimer = null;
+        let streamLockSerial = null;
+
+        // While the control window is open, hold this phone so nobody else controls it
+        async function holdStreamLock(serial) {
+            try {
+                const response = await fetch(`/api/device/${serial}/lock`, { method: 'POST' });
+                if (response.status === 423) {
+                    const result = await response.json();
+                    const status = document.getElementById(`stream-modal-status-${serial}`);
+                    if (status) status.textContent = `View only: ${result.error}`;
+                }
+            } catch (e) {
+                console.error('Lock request failed:', e);
+            }
+        }
+
         function closeStreamModal() {
+            if (streamLockTimer) {
+                clearInterval(streamLockTimer);
+                streamLockTimer = null;
+            }
+            if (streamLockSerial) {
+                fetch(`/api/device/${streamLockSerial}/lock`, { method: 'DELETE' }).catch(() => {});
+                streamLockSerial = null;
+            }
             if (activeStreamSocket) {
                 try { activeStreamSocket.close(); } catch (e) {}
                 activeStreamSocket = null;
@@ -1741,6 +1844,10 @@
             if (window.PhoneDeskApps) {
                 window.PhoneDeskApps.mount(document.getElementById(`stream-apps-${serial}`), serial);
             }
+
+            streamLockSerial = serial;
+            holdStreamLock(serial);
+            streamLockTimer = setInterval(() => holdStreamLock(serial), 20000);
 
             // Connect WebSocket and start streaming
             connectWebSocketStream(serial, wsUrl);
@@ -1897,6 +2004,12 @@
 
                     if (message.type === 'error') {
                         setStatus(`Capture error: ${message.message}`);
+                        return;
+                    }
+
+                    if (message.type === 'denied') {
+                        setStatus(message.message);
+                        showToast(message.message, 'error');
                         return;
                     }
 
@@ -2118,8 +2231,13 @@
         // Initial load
         refreshDevices();
     </script>
+    <script src="{{ url_for('static', filename='common.js') }}"></script>
     <script src="{{ url_for('static', filename='grid.js') }}"></script>
     <script src="{{ url_for('static', filename='apps.js') }}"></script>
     <script src="{{ url_for('static', filename='automation.js') }}"></script>
+    <script src="{{ url_for('static', filename='schedules.js') }}"></script>
+    <script src="{{ url_for('static', filename='governance.js') }}"></script>
+    <script src="{{ url_for('static', filename='team.js') }}"></script>
+    <script>loadAuthStatus();</script>
 </body>
 </html>

@@ -16,6 +16,9 @@ from screen_streamer import screen_streamer
 from grid_manager import grid_bp, init_grid
 from app_inspector import inspector_bp
 from automation_api import automation_bp, init_automation
+import auth_telemetry
+import governance
+import scheduler_manager
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -47,6 +50,14 @@ def get_live_device_status():
 init_grid(get_live_device_status)
 init_automation(get_live_device_status)
 
+# Login / roles first, then locks + audit, then the scheduler (order matters:
+# the login check must run before the lock check on every request)
+auth_telemetry.init_app(app, get_live_device_status)
+governance.init_app(app, get_live_device_status)
+scheduler_manager.init_app(app, get_live_device_status)
+screen_streamer.input_gate = governance.stream_input_gate
+screen_streamer.actor_provider = auth_telemetry.actor
+
 @app.route('/')
 def index():
     """Main dashboard page"""
@@ -69,6 +80,7 @@ def get_devices():
             device.update(db_phone.to_dict())
     
     db_session.close()
+    devices = [d for d in devices if auth_telemetry.can_view(d['serial'])]
     return jsonify(devices)
 
 @app.route('/api/device/<serial>/action', methods=['POST'])

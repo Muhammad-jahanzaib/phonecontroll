@@ -27,7 +27,8 @@
         key: ['Press key', [['key', 'Key (home, back, enter, recent...)', 'home', 'text']]],
         launch_app: ['Launch app', [['package', 'Package name', '', 'text']]],
         stop_app: ['Force-stop app', [['package', 'Package name', '', 'text']]],
-        wait: ['Wait', [['seconds', 'Seconds', 1, 'number']]]
+        wait: ['Wait', [['seconds', 'Seconds', 1, 'number']]],
+        set_clipboard: ['Set clipboard', [['text', 'Text', '', 'text']]]
     };
 
     function toast(message, type) {
@@ -283,6 +284,11 @@
         setBusy(true, 'Running workflow...');
         try {
             const result = await api('POST', '/api/workflows/run', { serials, steps });
+            if (result.approval_required) {
+                $('auto-summary').textContent = `Waiting for approval (request #${result.approval.id}). Approve it in the Governance tab.`;
+                toast('Approval mode is on: the run waits for approval');
+                return;
+            }
             if (!result.results) { toast(result.error || 'Workflow failed', 'error'); return; }
             showResults(result.results.map((r) => {
                 if (r.success) return { serial: r.serial, ok: true, detail: `all ${r.steps_total} steps passed` };

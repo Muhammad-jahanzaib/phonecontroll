@@ -66,7 +66,55 @@ class Workflow(Base):
             data['steps'] = self.steps
         return data
 
+class Setting(Base):
+    """Small key/value store for app settings (values are JSON)."""
+    __tablename__ = 'settings'
+
+    key = Column(String, primary_key=True)
+    value = Column(Text, nullable=False, default="null")
+
 # Initialize database
-engine = create_engine('sqlite:///phonedesk.db', echo=False)
+engine = create_engine('sqlite:///phonedesk.db', echo=False, connect_args={'timeout': 15})
 Session = sessionmaker(bind=engine)
 Base.metadata.create_all(engine)
+
+
+def get_setting(key, default=None):
+    session = Session()
+    try:
+        row = session.get(Setting, key)
+        if row is None:
+            return default
+        try:
+            return json.loads(row.value)
+        except ValueError:
+            return default
+    finally:
+        session.close()
+
+
+def set_setting(key, value):
+    session = Session()
+    try:
+        row = session.get(Setting, key)
+        if row is None:
+            row = Setting(key=key)
+            session.add(row)
+        row.value = json.dumps(value)
+        session.commit()
+    finally:
+        session.close()
+
+
+def phone_groups():
+    """{serial: group} for every phone PhoneDesk has seen."""
+    session = Session()
+    try:
+        return {p.serial: (p.group or 'Default') for p in session.query(Phone).all()}
+    finally:
+        session.close()
+
+
+def create_all():
+    """Create tables for every model that has been imported so far."""
+    Base.metadata.create_all(engine)
