@@ -240,6 +240,136 @@
             min-width: 400px;
         }
         
+        .stream-modal {
+            width: auto;
+            max-width: 95vw;
+            max-height: 95vh;
+            overflow: auto;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .stream-modal-header h3 {
+            margin: 0 0 14px 0;
+            font-size: 1.1em;
+            word-break: break-all;
+        }
+
+        .stream-content {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+        }
+
+        .stream-display {
+            flex: 0 0 340px;
+            width: 340px;
+            height: 740px;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            line-height: 0;
+        }
+
+        .stream-display canvas {
+            display: block;
+            width: 340px;
+            height: 740px;
+            cursor: pointer;
+        }
+
+        .stream-controls-panel {
+            flex: 0 0 240px;
+            width: 240px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .stream-panel-section {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 12px;
+            background: #f7f8fa;
+            border: 1px solid #e3e6ea;
+            border-radius: 8px;
+        }
+
+        .stream-panel-title {
+            font-size: 0.75em;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #667;
+        }
+
+        .stream-panel-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .stream-panel-row > * {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .stream-field {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9em;
+            color: #333;
+        }
+
+        .stream-controls-panel select,
+        .stream-controls-panel input[type="text"] {
+            padding: 7px 8px;
+            border: 1px solid #ccd;
+            border-radius: 6px;
+            font-size: 0.9em;
+            box-sizing: border-box;
+        }
+
+        .stream-controls-panel input[type="text"] {
+            width: 100%;
+        }
+
+        .stream-controls-panel button {
+            padding: 9px 6px;
+            border: 1px solid #ccd;
+            border-radius: 6px;
+            background: #fff;
+            color: #222;
+            font-size: 0.85em;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .stream-controls-panel button:hover {
+            background: #eef1f5;
+        }
+
+        .stream-controls-panel button.btn-primary,
+        .stream-controls-panel button.btn-text-send {
+            background: #007bff;
+            border-color: #007bff;
+            color: #fff;
+        }
+
+        .stream-controls-panel button.btn-secondary {
+            background: #6c757d;
+            border-color: #6c757d;
+            color: #fff;
+        }
+
+        .stream-modal-status {
+            font-size: 0.8em;
+            color: #667;
+            min-height: 1.2em;
+        }
+
         .modal-content h3 {
             margin-top: 0;
             margin-bottom: 15px;
@@ -277,6 +407,87 @@
             color: white;
         }
         
+        /* Streaming styles */
+        .stream-section {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            border: 1px solid #e9ecef;
+        }
+        
+        .stream-header {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #495057;
+        }
+        
+        .stream-controls {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+        
+        .btn-stream {
+            background: #17a2b8;
+            color: white;
+        }
+        
+        .btn-stream-stop {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .stream-settings {
+            display: grid;
+            grid-template-columns: auto 1fr auto 1fr;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 0.9em;
+        }
+        
+        .stream-settings label {
+            font-weight: bold;
+            color: #495057;
+        }
+        
+        .stream-settings select {
+            padding: 4px;
+            border: 1px solid #ced4da;
+            border-radius: 4px;
+            background: white;
+        }
+        
+        .stream-status {
+            font-size: 0.9em;
+            color: #6c757d;
+            padding: 5px;
+            background: white;
+            border-radius: 4px;
+            border: 1px solid #dee2e6;
+        }
+        
+        /* App info styles */
+        .app-info {
+            margin-top: 15px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 6px;
+            border: 1px solid #e9ecef;
+        }
+        
+        .app-header {
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #495057;
+        }
+        
+        .app-details {
+            font-size: 0.9em;
+            color: #6c757d;
+        }
+        
         .loading {
             text-align: center;
             padding: 40px;
@@ -306,6 +517,229 @@
         .toast.show {
             opacity: 1;
         }
+
+        /* Tabs */
+        .container.wide {
+            max-width: none;
+        }
+
+        .tab-bar {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 16px;
+            border-bottom: 2px solid #dde1e6;
+        }
+
+        .tab-btn {
+            padding: 10px 20px;
+            border: none;
+            background: transparent;
+            font-size: 1em;
+            font-weight: 600;
+            color: #667;
+            cursor: pointer;
+            border-bottom: 3px solid transparent;
+            margin-bottom: -2px;
+        }
+
+        .tab-btn.active {
+            color: #4a5bd4;
+            border-bottom-color: #667eea;
+        }
+
+        /* Grid view (Phase 3) */
+        .grid-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            background: white;
+            padding: 12px 16px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+            margin-bottom: 12px;
+        }
+
+        .grid-toolbar label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.9em;
+            color: #333;
+        }
+
+        .grid-toolbar select {
+            padding: 6px 8px;
+            border: 1px solid #ccd;
+            border-radius: 6px;
+            background: white;
+            font-size: 0.9em;
+        }
+
+        .grid-toolbar button {
+            padding: 7px 14px;
+            border: 1px solid #ccd;
+            border-radius: 6px;
+            background: #fff;
+            font-size: 0.9em;
+            cursor: pointer;
+        }
+
+        .grid-toolbar button:hover {
+            background: #eef1f5;
+        }
+
+        .grid-summary {
+            margin-left: auto;
+            font-size: 0.85em;
+            color: #667;
+        }
+
+        .grid-wall {
+            --grid-cols: 1;
+            --tile-w: 200px;
+            display: grid;
+            grid-template-columns: repeat(var(--grid-cols), var(--tile-w));
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .grid-tile {
+            position: relative;
+            width: var(--tile-w);
+            aspect-ratio: 9 / 20;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
+            cursor: pointer;
+            font-size: clamp(9px, calc(var(--tile-w) * 0.07), 13px);
+            outline: 2px solid transparent;
+            transition: outline-color 0.15s;
+        }
+
+        .grid-tile:hover {
+            outline-color: #667eea;
+        }
+
+        .grid-tile-img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .grid-tile-img:not([src]) {
+            visibility: hidden;
+        }
+
+        .grid-tile[data-state="paused"] .grid-tile-img,
+        .grid-tile[data-state="offline"] .grid-tile-img,
+        .grid-tile[data-state="reconnecting"] .grid-tile-img {
+            opacity: 0.3;
+        }
+
+        .grid-tile-placeholder {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 0 6px;
+            color: #cfd4da;
+            font-weight: 600;
+            pointer-events: none;
+        }
+
+        .grid-tile-top,
+        .grid-tile-bottom {
+            position: absolute;
+            left: 0;
+            right: 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 4px;
+            padding: 0.4em 0.5em;
+            color: #fff;
+            pointer-events: none;
+        }
+
+        .grid-tile-top {
+            top: 0;
+            background: linear-gradient(rgba(0,0,0,0.75), rgba(0,0,0,0));
+        }
+
+        .grid-tile-bottom {
+            bottom: 0;
+            background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0.75));
+        }
+
+        .grid-tile-name,
+        .grid-tile-group {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            min-width: 0;
+        }
+
+        .grid-tile-name {
+            font-weight: 600;
+        }
+
+        .grid-tile-badge {
+            flex-shrink: 0;
+            padding: 0.1em 0.5em;
+            border-radius: 999px;
+            font-size: 0.85em;
+            font-weight: 600;
+            background: #6c757d;
+        }
+
+        .grid-tile[data-state="live"] .grid-tile-badge { background: #1e9e4a; }
+        .grid-tile[data-state="connecting"] .grid-tile-badge,
+        .grid-tile[data-state="reconnecting"] .grid-tile-badge { background: #d98200; }
+        .grid-tile[data-state="paused"] .grid-tile-badge { background: #5a6ad8; }
+        .grid-tile[data-state="offline"] .grid-tile-badge { background: #c0392b; }
+
+        .grid-tile-battery {
+            flex-shrink: 0;
+        }
+
+        .grid-tile-battery.low {
+            color: #ff8a80;
+            font-weight: 700;
+        }
+
+        .grid-tile-pause {
+            position: absolute;
+            left: 50%;
+            bottom: 2.2em;
+            transform: translateX(-50%);
+            padding: 0.25em 0.8em;
+            border: none;
+            border-radius: 999px;
+            background: rgba(255,255,255,0.92);
+            color: #222;
+            font-size: 0.9em;
+            font-weight: 600;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.15s;
+        }
+
+        .grid-tile:hover .grid-tile-pause,
+        .grid-tile[data-state="paused"] .grid-tile-pause {
+            opacity: 1;
+        }
+
+        .grid-empty {
+            padding: 40px;
+            text-align: center;
+            color: #667;
+            background: white;
+            border-radius: 8px;
+        }
     </style>
 </head>
 <body>
@@ -315,6 +749,12 @@
             <p>Android Device Management Dashboard</p>
         </div>
         
+        <div class="tab-bar">
+            <button class="tab-btn active" id="tab-btn-devices" onclick="switchTab('devices')">Devices</button>
+            <button class="tab-btn" id="tab-btn-grid" onclick="switchTab('grid')">Grid View</button>
+        </div>
+
+        <div id="tab-devices">
         <div class="refresh-controls">
             <button class="refresh-btn" onclick="refreshDevices(true)">🔄 Refresh Now</button>
             <label class="toggle-switch">
@@ -340,6 +780,31 @@
         
         <div id="devices-container">
             <div class="loading">Loading devices...</div>
+        </div>
+        </div>
+
+        <div id="tab-grid" style="display: none;">
+            <div class="grid-toolbar">
+                <label>Show
+                    <select id="grid-filter">
+                        <option value="online">Show All Online</option>
+                        <option value="all">All Phones (with offline)</option>
+                    </select>
+                </label>
+                <label>Tile Size
+                    <select id="grid-tile-size">
+                        <option value="auto">Auto</option>
+                        <option value="small">Small</option>
+                        <option value="medium">Medium</option>
+                        <option value="large">Large</option>
+                    </select>
+                </label>
+                <button type="button" id="grid-pause-all">Pause All</button>
+                <button type="button" id="grid-resume-all">Resume All</button>
+                <span class="grid-summary" id="grid-summary"></span>
+            </div>
+            <div class="grid-empty" id="grid-empty" style="display: none;"></div>
+            <div class="grid-wall" id="grid-wall"></div>
         </div>
     </div>
     
@@ -439,6 +904,42 @@
                             <button class="btn btn-primary" onclick="launchScrcpy('${device.serial}')" ${!device.online ? 'disabled' : ''}>
                                 scrcpy
                             </button>
+                        </div>
+                        
+                        <div class="stream-section">
+                            <div class="stream-header">Screen Streaming</div>
+                            <div class="stream-controls">
+                                <button class="btn btn-stream" onclick="startStream('${device.serial}')" ${!device.online ? 'disabled' : ''}>
+                                    Start Stream
+                                </button>
+                                <button class="btn btn-stream-stop" onclick="stopStream('${device.serial}')" ${!device.online ? 'disabled' : ''}>
+                                    Stop Stream
+                                </button>
+                            </div>
+                            <div class="stream-settings">
+                                <label>Max Size:</label>
+                                <select id="stream-size-${device.serial}">
+                                    <option value="480">480p</option>
+                                    <option value="720">720p</option>
+                                    <option value="1024" selected>1024p</option>
+                                    <option value="1280">1280p</option>
+                                </select>
+                                <label>FPS:</label>
+                                <select id="stream-fps-${device.serial}">
+                                    <option value="15">15 FPS</option>
+                                    <option value="30" selected>30 FPS</option>
+                                    <option value="45">45 FPS</option>
+                                    <option value="60">60 FPS</option>
+                                </select>
+                            </div>
+                            <div class="stream-status" id="stream-status-${device.serial}">
+                                Status: Not streaming
+                            </div>
+                        </div>
+                        
+                        <div class="app-info" id="app-info-${device.serial}">
+                            <div class="app-header">App Info</div>
+                            <div class="app-details">Loading...</div>
                         </div>
                     </div>
                 `).join('') + '</div>';
@@ -719,11 +1220,472 @@
             }
         }
         
+        // Tabs
+        function switchTab(name) {
+            const grid = name === 'grid';
+            document.getElementById('tab-devices').style.display = grid ? 'none' : '';
+            document.getElementById('tab-grid').style.display = grid ? '' : 'none';
+            document.getElementById('tab-btn-devices').classList.toggle('active', !grid);
+            document.getElementById('tab-btn-grid').classList.toggle('active', grid);
+            document.querySelector('.container').classList.toggle('wide', grid);
+            if (window.PhoneDeskGrid) {
+                if (grid) {
+                    window.PhoneDeskGrid.start();
+                } else {
+                    window.PhoneDeskGrid.stop();
+                }
+            }
+        }
+
+        // Open the single-device control modal (used by the grid view)
+        async function openDeviceStream(serial, maxSize = 1080, maxFps = 15) {
+            try {
+                const response = await fetch(`/api/device/${serial}/stream/start`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ max_size: maxSize, max_fps: maxFps })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showStreamModal(serial, result.ws_url);
+                } else {
+                    showToast(`Stream start failed: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                console.error('Error starting stream:', error);
+                showToast('Error starting stream', 'error');
+            }
+        }
+
+        // Streaming functions
+        async function startStream(serial) {
+            try {
+                const maxSize = document.getElementById(`stream-size-${serial}`).value;
+                const maxFps = document.getElementById(`stream-fps-${serial}`).value;
+                
+                // Update status
+                document.getElementById(`stream-status-${serial}`).textContent = 'Status: Starting...';
+                
+                const response = await fetch(`/api/device/${serial}/stream/start`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        max_size: parseInt(maxSize),
+                        max_fps: parseInt(maxFps)
+                    })
+                });
+                
+                const result = await response.json();
+                if (result.success) {
+                    // Create streaming modal
+                    showStreamModal(serial, result.ws_url);
+                    document.getElementById(`stream-status-${serial}`).textContent = 'Status: Streaming';
+                } else {
+                    showToast(`Stream start failed: ${result.error}`, 'error');
+                    document.getElementById(`stream-status-${serial}`).textContent = 'Status: Error';
+                }
+                
+            } catch (error) {
+                console.error('Error starting stream:', error);
+                showToast('Error starting stream', 'error');
+                document.getElementById(`stream-status-${serial}`).textContent = 'Status: Error';
+            }
+        }
+        
+        async function stopStream(serial) {
+            try {
+                document.getElementById(`stream-status-${serial}`).textContent = 'Status: Stopping...';
+                
+                const response = await fetch(`/api/device/${serial}/stream/stop`, {
+                    method: 'POST'
+                });
+                
+                const result = await response.json();
+                if (result.success) {
+                    document.getElementById(`stream-status-${serial}`).textContent = 'Status: Stopped';
+                    showToast('Stream stopped');
+                } else {
+                    showToast(`Stream stop failed: ${result.error}`, 'error');
+                    document.getElementById(`stream-status-${serial}`).textContent = 'Status: Error';
+                }
+                
+            } catch (error) {
+                console.error('Error stopping stream:', error);
+                showToast('Error stopping stream', 'error');
+                document.getElementById(`stream-status-${serial}`).textContent = 'Status: Error';
+            }
+        }
+        
+        const STREAM_CANVAS_W = 340;
+        const STREAM_CANVAS_H = 740;
+        let activeStreamSocket = null;
+
+        function closeStreamModal() {
+            if (activeStreamSocket) {
+                try { activeStreamSocket.close(); } catch (e) {}
+                activeStreamSocket = null;
+            }
+            const modal = document.getElementById('streamModal');
+            if (modal) {
+                modal.remove();
+            }
+        }
+
+        function showStreamModal(serial, wsUrl) {
+            closeStreamModal();
+            const modal = document.createElement('div');
+            modal.className = 'modal';
+            modal.id = 'streamModal';
+            modal.innerHTML = `
+                <div class="modal-content stream-modal">
+                    <div class="stream-modal-header">
+                        <h3>Screen Stream - ${serial}</h3>
+                    </div>
+
+                    <div class="stream-content">
+                        <div class="stream-display">
+                            <canvas id="stream-canvas-${serial}"></canvas>
+                        </div>
+
+                        <div class="stream-controls-panel">
+                            <div class="stream-panel-section">
+                                <div class="stream-panel-title">Stream settings</div>
+                                <label class="stream-field">Resolution
+                                    <select id="stream-resolution-${serial}">
+                                        <option value="360">360p</option>
+                                        <option value="480">480p</option>
+                                        <option value="720">720p</option>
+                                        <option value="1080" selected>1080p</option>
+                                    </select>
+                                </label>
+                                <label class="stream-field">FPS
+                                    <select id="stream-fps-modal-${serial}">
+                                        <option value="5">5 FPS</option>
+                                        <option value="10">10 FPS</option>
+                                        <option value="15" selected>15 FPS</option>
+                                        <option value="30">30 FPS</option>
+                                    </select>
+                                </label>
+                            </div>
+
+                            <div class="stream-panel-section">
+                                <div class="stream-panel-title">Navigation</div>
+                                <div class="stream-panel-row">
+                                    <button class="btn-nav" onclick="sendKeyEvent('${serial}', 'KEYCODE_BACK')">Back</button>
+                                    <button class="btn-nav" onclick="sendKeyEvent('${serial}', 'KEYCODE_HOME')">Home</button>
+                                    <button class="btn-nav" onclick="sendKeyEvent('${serial}', 'KEYCODE_APP_SWITCH')">Recents</button>
+                                </div>
+                            </div>
+
+                            <div class="stream-panel-section">
+                                <div class="stream-panel-title">Send text</div>
+                                <input type="text" id="text-input-${serial}" placeholder="Type text to send..." />
+                                <button class="btn-text-send" onclick="sendText('${serial}')">Send Text</button>
+                            </div>
+
+                            <div class="stream-panel-section">
+                                <div class="stream-panel-title">Hardware keys</div>
+                                <div class="stream-panel-row">
+                                    <button class="btn-action" onclick="sendKeyEvent('${serial}', 'KEYCODE_POWER')">Power</button>
+                                    <button class="btn-action" onclick="sendKeyEvent('${serial}', 'KEYCODE_VOLUME_UP')">Vol+</button>
+                                    <button class="btn-action" onclick="sendKeyEvent('${serial}', 'KEYCODE_VOLUME_DOWN')">Vol-</button>
+                                </div>
+                            </div>
+
+                            <div class="stream-panel-row">
+                                <button onclick="updateStreamSettings('${serial}')" class="btn-primary">Apply Settings</button>
+                                <button onclick="closeStreamModal()" class="btn-secondary">Close Stream</button>
+                            </div>
+
+                            <div class="stream-modal-status" id="stream-modal-status-${serial}">Connecting...</div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+
+            // Connect WebSocket and start streaming
+            connectWebSocketStream(serial, wsUrl);
+        }
+
+        function connectWebSocketStream(serial, wsUrl) {
+            const ws = new WebSocket(wsUrl);
+            activeStreamSocket = ws;
+            const canvas = document.getElementById(`stream-canvas-${serial}`);
+            const ctx = canvas.getContext('2d');
+
+            // Fixed 340x740 portrait box. The backing store is scaled by the
+            // display pixel ratio so the image stays sharp on Retina screens.
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = Math.round(STREAM_CANVAS_W * dpr);
+            canvas.height = Math.round(STREAM_CANVAS_H * dpr);
+            ctx.imageSmoothingEnabled = true;
+            ctx.imageSmoothingQuality = 'high';
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Real phone screen size in pixels (from `wm size`), used for
+            // click and swipe mapping at any stream resolution
+            let frameWidth = 0;
+            let frameHeight = 0;
+            let settingsSynced = false;
+
+            const syncSettings = (message) => {
+                if (settingsSynced) return;
+                settingsSynced = true;
+                const pick = (id, value) => {
+                    const select = document.getElementById(id);
+                    if (!select || value === undefined) return;
+                    if (Array.from(select.options).some(o => o.value === String(value))) {
+                        select.value = String(value);
+                    }
+                };
+                pick(`stream-resolution-${serial}`, message.max_size);
+                pick(`stream-fps-modal-${serial}`, message.max_fps);
+            };
+
+            const setStatus = (text) => {
+                const cardStatus = document.getElementById(`stream-status-${serial}`);
+                if (cardStatus) cardStatus.textContent = `Status: ${text}`;
+                const modalStatus = document.getElementById(`stream-modal-status-${serial}`);
+                if (modalStatus) modalStatus.textContent = text;
+            };
+
+            ws.onopen = () => {
+                console.log(`WebSocket connected for ${serial}`);
+                setStatus('Streaming');
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const message = JSON.parse(event.data);
+
+                    if (message.type === 'error') {
+                        setStatus(`Capture error: ${message.message}`);
+                        return;
+                    }
+
+                    if (message.type === 'screenshot') {
+                        syncSettings(message);
+                        // Convert base64 data back to binary
+                        const byteArray = Uint8Array.from(atob(message.data), c => c.charCodeAt(0));
+
+                        // The browser detects PNG or JPEG from the bytes
+                        const blob = new Blob([byteArray]);
+                        const url = URL.createObjectURL(blob);
+                        const img = new Image();
+
+                        img.onload = () => {
+                            frameWidth = message.real_width || img.width;
+                            frameHeight = message.real_height || img.height;
+
+                            // Fill the whole 340x740 box, no letterbox borders
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                            URL.revokeObjectURL(url);
+                            setStatus(`Streaming ${img.width}x${img.height}, phone ${frameWidth}x${frameHeight}`);
+                        };
+
+                        img.onerror = (e) => {
+                            console.error('Failed to load screenshot image:', e);
+                            URL.revokeObjectURL(url);
+                            setStatus('Frame received but could not be displayed');
+                        };
+
+                        img.src = url;
+                    }
+                } catch (e) {
+                    console.error('Error parsing WebSocket message:', e);
+                }
+            };
+
+            ws.onclose = () => {
+                console.log(`WebSocket closed for ${serial}`);
+                setStatus('Stream closed');
+                if (activeStreamSocket === ws) activeStreamSocket = null;
+            };
+
+            ws.onerror = (error) => {
+                console.error(`WebSocket error for ${serial}:`, error);
+                showToast('Stream connection error', 'error');
+                setStatus('Stream connection error');
+            };
+
+            // Map a mouse position on the 340x740 canvas to real phone pixels:
+            // x / 340 * real_width, y / 740 * real_height
+            const toDevice = (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const x = Math.min(Math.max(e.clientX - rect.left, 0), rect.width);
+                const y = Math.min(Math.max(e.clientY - rect.top, 0), rect.height);
+                return {
+                    x: Math.round(x / rect.width * frameWidth),
+                    y: Math.round(y / rect.height * frameHeight)
+                };
+            };
+
+            let dragStart = null;
+
+            canvas.addEventListener('mousedown', (e) => {
+                if (!frameWidth || !frameHeight) return;
+                e.preventDefault();
+                dragStart = { point: toDevice(e), clientX: e.clientX, clientY: e.clientY };
+            });
+
+            canvas.addEventListener('mouseup', (e) => {
+                if (!dragStart || ws.readyState !== WebSocket.OPEN) {
+                    dragStart = null;
+                    return;
+                }
+                const end = toDevice(e);
+                const moved = Math.hypot(e.clientX - dragStart.clientX, e.clientY - dragStart.clientY);
+
+                if (moved < 8) {
+                    // Click: tap
+                    ws.send(JSON.stringify({
+                        action: 'touch',
+                        x: end.x,
+                        y: end.y
+                    }));
+                } else {
+                    // Drag: swipe
+                    ws.send(JSON.stringify({
+                        action: 'swipe',
+                        x1: dragStart.point.x,
+                        y1: dragStart.point.y,
+                        x2: end.x,
+                        y2: end.y
+                    }));
+                }
+                dragStart = null;
+            });
+
+            canvas.addEventListener('mouseleave', () => {
+                dragStart = null;
+            });
+        }
+
+        // Button handler functions for screen stream modal
+        async function sendKeyEvent(serial, keycode) {
+            try {
+                const response = await fetch(`/api/device/${serial}/keyevent`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ keycode: keycode })
+                });
+                
+                const result = await response.json();
+                if (!result.success) {
+                    console.error('Key event failed:', result.error);
+                    showToast(`Key event failed: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                console.error('Error sending key event:', error);
+                showToast('Error sending key event', 'error');
+            }
+        }
+        
+        async function sendText(serial) {
+            const inputElement = document.getElementById(`text-input-${serial}`);
+            const text = inputElement.value.trim();
+            
+            if (!text) {
+                showToast('Please enter text to send', 'warning');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`/api/device/${serial}/text`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ text: text })
+                });
+                
+                const result = await response.json();
+                if (result.success) {
+                    inputElement.value = '';
+                    showToast('Text sent successfully');
+                } else {
+                    console.error('Text input failed:', result.error);
+                    showToast(`Text input failed: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                console.error('Error sending text:', error);
+                showToast('Error sending text', 'error');
+            }
+        }
+        
+        async function updateStreamSettings(serial) {
+            const resolution = document.getElementById(`stream-resolution-${serial}`).value;
+            const fps = document.getElementById(`stream-fps-modal-${serial}`).value;
+            
+            try {
+                const response = await fetch(`/api/device/${serial}/stream/settings`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ 
+                        resolution: parseInt(resolution),
+                        fps: parseInt(fps) 
+                    })
+                });
+                
+                const result = await response.json();
+                if (result.success) {
+                    showToast('Stream settings updated');
+                } else {
+                    console.error('Settings update failed:', result.error);
+                    showToast(`Settings update failed: ${result.error}`, 'error');
+                }
+            } catch (error) {
+                console.error('Error updating settings:', error);
+                showToast('Error updating settings', 'error');
+            }
+        }
+        
+        // App info functions
+        async function loadAppInfo(serial) {
+            try {
+                const response = await fetch(`/api/device/${serial}/foreground`);
+                const result = await response.json();
+                
+                if (result.success) {
+                    const appInfo = document.getElementById(`app-info-${serial}`);
+                    appInfo.querySelector('.app-details').innerHTML = `
+                        <strong>Foreground App:</strong> ${result.package}<br>
+                        <strong>Activity:</strong> ${result.activity}
+                    `;
+                }
+            } catch (error) {
+                console.error('Error loading app info:', error);
+            }
+        }
+        
+        // Load app info when devices are rendered
+        const originalRenderDevices = renderDevices;
+        renderDevices = function() {
+            originalRenderDevices.apply(this, arguments);
+            
+            // Load app info for each online device
+            devices.filter(d => d.online).forEach(device => {
+                loadAppInfo(device.serial);
+            });
+        };
+        
         // Initialize auto-refresh toggle
         document.getElementById('autoRefreshToggle').addEventListener('change', toggleAutoRefresh);
         
         // Initial load
         refreshDevices();
     </script>
+    <script src="{{ url_for('static', filename='grid.js') }}"></script>
 </body>
 </html>

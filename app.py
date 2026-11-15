@@ -11,6 +11,9 @@ from flask import Flask, render_template, jsonify, request
 from adb_manager import poll_devices, execute_device_action
 from content_watcher import start_content_watchers
 from database import Session, Phone, Base, engine
+from stream_controls import controls_bp
+from screen_streamer import screen_streamer
+from grid_manager import grid_bp, init_grid
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -18,10 +21,26 @@ logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 
+# Initialize screen streamer
+screen_streamer.init_app(app)
+
+# Register blueprints
+app.register_blueprint(controls_bp)
+app.register_blueprint(grid_bp)
+
 # Global device status and lock
 device_status = {}
 device_lock = threading.Lock()
 content_watchers = {}
+
+
+def get_live_device_status():
+    """Snapshot of online phones for the grid view"""
+    with device_lock:
+        return dict(device_status)
+
+
+init_grid(get_live_device_status)
 
 @app.route('/')
 def index():
@@ -175,6 +194,99 @@ def update_device(serial):
     db_session.close()
     
     return jsonify({'success': True})
+
+@app.route('/api/device/<serial>/stream/start', methods=['POST'])
+def start_stream(serial):
+    """Start screen streaming for a device"""
+    try:
+        data = request.get_json() or {}
+        max_size = data.get('max_size', 1024)
+        max_fps = data.get('max_fps', 30)
+        
+        # Check if device is connected
+        from adb_manager import get_connected_devices
+        devices = get_connected_devices()
+        device_connected = serial in devices
+        
+        if not device_connected:
+            return jsonify({'success': False, 'error': 'Device not connected'})
+        
+        # Create the server-side session so status is active right away
+        session = screen_streamer.create_session(serial, max_size, max_fps)
+
+        # Return WebSocket URL for client to connect
+        return jsonify({
+            'success': True,
+            'ws_url': f'ws://{request.host}/ws/stream/{serial}',
+            'max_size': session['max_size'],
+            'max_fps': session['max_fps']
+        })
+
+    except Exception as e:
+        logger.error(f"Stream start error: {e}")
+        return jsonify({'success': False, 'error': str(e)})
+
+@app.route('/api/device/<serial>/stream/stop', methods=['POST'])
+def stop_stream(serial):
+    """Stop screen streaming for a device"""
+    try:
+        screen_streamer.stop_stream(serial)
+        return jsonify({'success': True})
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
+
+@app.route('/api/device/<serial>/stream/settings', methods=['POST'])
+def stream_settings(serial):
+    """Update resolution / FPS of a running stream"""
+    data = request.get_json(silent=True) or {}
+    max_size = data.get('max_size', data.get('resolution'))
+    max_fps = data.get('max_fps', data.get('fps'))
+
+    if max_size is None and max_fps is None:
+        return jsonify({'success': False, 'error': 'max_size or max_fps required'}), 400
+
+    settings = screen_streamer.update_settings(serial, max_size, max_fps)
+    if settings is None:
+        return jsonify({'success': False, 'error': 'No active stream for this device'}), 404
+
+    return jsonify({'success': True, 'serial': serial, **settings})
+
+@app.route('/api/device/<serial>/stream/status', methods=['GET'])
+def stream_status(serial):
+    """Get streaming status for a device"""
+    status = screen_streamer.get_stream_info(serial)
+    return jsonify(status)
+
+@app.route('/api/device/<serial>/foreground', methods=['GET'])
+def get_foreground_app(serial):
+    """Get foreground app/activity"""
+    try:
+        import subprocess
+        import re
+        
+        # Get foreground activity
+        result = subprocess.run([
+            'adb', '-s', serial, 'shell',
+            'dumpsys', 'activity', 'activities'
+        ], capture_output=True, text=True, timeout=10)
+        
+        if result.returncode == 0:
+            # Parse activity info - look for resumed activity
+            activity_match = re.search(r'ResumedActivity: ActivityRecord\{[^}]+ ([a-zA-Z0-9._]+)/([a-zA-Z0-9._]+)', result.stdout)
+            
+            if activity_match:
+                package = activity_match.group(1)
+                activity = activity_match.group(2)
+                return jsonify({
+                    'success': True,
+                    'package': package,
+                    'activity': activity
+                })
+        
+        return jsonify({'success': False, 'error': 'Could not determine foreground app'})
+        
+    except Exception as e:
+        return jsonify({'success': False, 'error': str(e)})
 
 def start_background_tasks():
     """Start background polling and watchers"""
