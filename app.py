@@ -14,6 +14,8 @@ from database import Session, Phone, Base, engine
 from stream_controls import controls_bp
 from screen_streamer import screen_streamer
 from grid_manager import grid_bp, init_grid
+from app_inspector import inspector_bp
+from automation_api import automation_bp, init_automation
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -27,6 +29,8 @@ screen_streamer.init_app(app)
 # Register blueprints
 app.register_blueprint(controls_bp)
 app.register_blueprint(grid_bp)
+app.register_blueprint(inspector_bp)
+app.register_blueprint(automation_bp)
 
 # Global device status and lock
 device_status = {}
@@ -41,6 +45,7 @@ def get_live_device_status():
 
 
 init_grid(get_live_device_status)
+init_automation(get_live_device_status)
 
 @app.route('/')
 def index():

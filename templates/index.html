@@ -740,6 +740,274 @@
             background: white;
             border-radius: 8px;
         }
+
+        /* App Inspector */
+        .apps-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .apps-panel .apps-search {
+            width: 100%;
+            padding: 7px 8px;
+            border: 1px solid #ccd;
+            border-radius: 6px;
+            font-size: 0.9em;
+            box-sizing: border-box;
+        }
+
+        .apps-options {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8em;
+            color: #556;
+        }
+
+        .apps-panel button.apps-refresh,
+        .apps-panel button.apps-btn {
+            padding: 3px 8px;
+            border: 1px solid #ccd;
+            border-radius: 5px;
+            background: #fff;
+            color: #222;
+            font-size: 0.75em;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .apps-panel button.apps-launch {
+            background: #007bff;
+            border-color: #007bff;
+            color: #fff;
+        }
+
+        .apps-panel button.apps-stop {
+            background: #fff;
+            border-color: #dc3545;
+            color: #dc3545;
+        }
+
+        .apps-list {
+            max-height: 170px;
+            overflow-y: auto;
+            border: 1px solid #e3e6ea;
+            border-radius: 6px;
+            background: #fff;
+        }
+
+        .apps-modal .apps-list {
+            max-height: 55vh;
+        }
+
+        .apps-row {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            padding: 5px 6px;
+            border-bottom: 1px solid #eef0f3;
+        }
+
+        .apps-row:last-child {
+            border-bottom: none;
+        }
+
+        .apps-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .apps-name {
+            font-size: 0.85em;
+            font-weight: 600;
+            color: #222;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .apps-package {
+            font-size: 0.7em;
+            color: #889;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .apps-tag {
+            margin-left: 5px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: #e3e6ea;
+            color: #556;
+            font-size: 0.8em;
+            font-weight: 500;
+        }
+
+        .apps-tag-front {
+            background: #d4f1dd;
+            color: #17733a;
+        }
+
+        .apps-status {
+            font-size: 0.75em;
+            color: #778;
+        }
+
+        .apps-modal {
+            width: 420px;
+            max-width: 95vw;
+        }
+
+        .apps-modal .apps-close {
+            margin-top: 12px;
+            padding: 8px 16px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .btn-apps {
+            background: #6f42c1;
+            color: white;
+        }
+
+        /* Automation tab (Phase 4) */
+        .auto-layout {
+            display: grid;
+            grid-template-columns: 260px minmax(0, 1fr) minmax(0, 1fr);
+            gap: 12px;
+            align-items: start;
+        }
+
+        @media (max-width: 1100px) {
+            .auto-layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .auto-card {
+            background: white;
+            padding: 14px 16px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+        }
+
+        .auto-card h3 {
+            margin: 0 0 10px 0;
+            font-size: 1em;
+        }
+
+        .auto-card p.auto-hint {
+            margin: 0 0 10px 0;
+            font-size: 0.8em;
+            color: #667;
+        }
+
+        .auto-devices {
+            max-height: 320px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+
+        .auto-device {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85em;
+        }
+
+        .auto-device.offline {
+            color: #99a;
+        }
+
+        .auto-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-top: 10px;
+        }
+
+        .auto-field {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            font-size: 0.8em;
+            color: #445;
+            margin-top: 8px;
+        }
+
+        .auto-card select,
+        .auto-card input[type="text"],
+        .auto-card input[type="number"] {
+            padding: 7px 8px;
+            border: 1px solid #ccd;
+            border-radius: 6px;
+            font-size: 0.9em;
+            box-sizing: border-box;
+            max-width: 100%;
+        }
+
+        .auto-card textarea {
+            width: 100%;
+            min-height: 220px;
+            padding: 8px;
+            border: 1px solid #ccd;
+            border-radius: 6px;
+            font-family: ui-monospace, Menlo, monospace;
+            font-size: 0.8em;
+            box-sizing: border-box;
+            margin-top: 8px;
+        }
+
+        .auto-card button {
+            padding: 7px 12px;
+            border: 1px solid #ccd;
+            border-radius: 6px;
+            background: #fff;
+            font-size: 0.85em;
+            cursor: pointer;
+        }
+
+        .auto-card button.primary {
+            background: #007bff;
+            border-color: #007bff;
+            color: #fff;
+        }
+
+        .auto-card button.recording {
+            background: #dc3545;
+            border-color: #dc3545;
+            color: #fff;
+        }
+
+        .auto-card button:disabled {
+            opacity: 0.5;
+            cursor: default;
+        }
+
+        .auto-results-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85em;
+            margin-top: 8px;
+        }
+
+        .auto-results-table th,
+        .auto-results-table td {
+            text-align: left;
+            padding: 6px 8px;
+            border-bottom: 1px solid #eef0f3;
+            vertical-align: top;
+        }
+
+        .auto-pass { color: #17733a; font-weight: 700; }
+        .auto-fail { color: #c0392b; font-weight: 700; }
     </style>
 </head>
 <body>
@@ -752,6 +1020,7 @@
         <div class="tab-bar">
             <button class="tab-btn active" id="tab-btn-devices" onclick="switchTab('devices')">Devices</button>
             <button class="tab-btn" id="tab-btn-grid" onclick="switchTab('grid')">Grid View</button>
+            <button class="tab-btn" id="tab-btn-automation" onclick="switchTab('automation')">Automation</button>
         </div>
 
         <div id="tab-devices">
@@ -805,6 +1074,53 @@
             </div>
             <div class="grid-empty" id="grid-empty" style="display: none;"></div>
             <div class="grid-wall" id="grid-wall"></div>
+        </div>
+
+        <div id="tab-automation" style="display: none;">
+            <div class="auto-layout">
+                <div class="auto-card">
+                    <h3>Phones</h3>
+                    <div class="auto-devices" id="auto-devices"></div>
+                    <div class="auto-row">
+                        <button type="button" id="auto-select-all">All online</button>
+                        <button type="button" id="auto-select-none">None</button>
+                        <span id="auto-count" style="font-size: 0.8em; color: #667;"></span>
+                    </div>
+                </div>
+
+                <div class="auto-card">
+                    <h3>Run one action on the selected phones</h3>
+                    <p class="auto-hint">Positions are percentages of the screen, so the same action lands on the same spot on every phone size.</p>
+                    <select id="auto-type"></select>
+                    <div id="auto-fields"></div>
+                    <div class="auto-row">
+                        <button type="button" class="primary" id="auto-run-action">Run on selected</button>
+                        <button type="button" id="auto-add-step">Add as workflow step</button>
+                        <button type="button" id="auto-record">Record actions</button>
+                    </div>
+                    <h3 style="margin-top: 18px;">Results</h3>
+                    <div id="auto-summary" style="font-size: 0.85em; color: #667;">Nothing run yet.</div>
+                    <table class="auto-results-table">
+                        <thead><tr><th>Phone</th><th>Result</th><th>Detail</th></tr></thead>
+                        <tbody id="auto-results"></tbody>
+                    </table>
+                </div>
+
+                <div class="auto-card">
+                    <h3>Workflow</h3>
+                    <p class="auto-hint">A workflow is a list of steps. Each phone runs the steps in order. Phones run at the same time.</p>
+                    <select id="auto-workflow"></select>
+                    <label class="auto-field">Name
+                        <input type="text" id="auto-name" placeholder="For example: Open Settings and search" />
+                    </label>
+                    <textarea id="auto-steps" spellcheck="false"></textarea>
+                    <div class="auto-row">
+                        <button type="button" class="primary" id="auto-run-workflow">Run on selected</button>
+                        <button type="button" id="auto-save">Save</button>
+                        <button type="button" id="auto-delete">Delete</button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
     
@@ -914,6 +1230,9 @@
                                 </button>
                                 <button class="btn btn-stream-stop" onclick="stopStream('${device.serial}')" ${!device.online ? 'disabled' : ''}>
                                     Stop Stream
+                                </button>
+                                <button class="btn btn-apps" onclick="PhoneDeskApps.openModal('${device.serial}')" ${!device.online ? 'disabled' : ''}>
+                                    Apps
                                 </button>
                             </div>
                             <div class="stream-settings">
@@ -1222,17 +1541,23 @@
         
         // Tabs
         function switchTab(name) {
-            const grid = name === 'grid';
-            document.getElementById('tab-devices').style.display = grid ? 'none' : '';
-            document.getElementById('tab-grid').style.display = grid ? '' : 'none';
-            document.getElementById('tab-btn-devices').classList.toggle('active', !grid);
-            document.getElementById('tab-btn-grid').classList.toggle('active', grid);
-            document.querySelector('.container').classList.toggle('wide', grid);
+            ['devices', 'grid', 'automation'].forEach((tab) => {
+                document.getElementById('tab-' + tab).style.display = tab === name ? '' : 'none';
+                document.getElementById('tab-btn-' + tab).classList.toggle('active', tab === name);
+            });
+            document.querySelector('.container').classList.toggle('wide', name !== 'devices');
             if (window.PhoneDeskGrid) {
-                if (grid) {
+                if (name === 'grid') {
                     window.PhoneDeskGrid.start();
                 } else {
                     window.PhoneDeskGrid.stop();
+                }
+            }
+            if (window.PhoneDeskAutomation) {
+                if (name === 'automation') {
+                    window.PhoneDeskAutomation.start();
+                } else {
+                    window.PhoneDeskAutomation.stop();
                 }
             }
         }
@@ -1396,6 +1721,11 @@
                                 </div>
                             </div>
 
+                            <div class="stream-panel-section">
+                                <div class="stream-panel-title">Apps</div>
+                                <div id="stream-apps-${serial}"></div>
+                            </div>
+
                             <div class="stream-panel-row">
                                 <button onclick="updateStreamSettings('${serial}')" class="btn-primary">Apply Settings</button>
                                 <button onclick="closeStreamModal()" class="btn-secondary">Close Stream</button>
@@ -1407,6 +1737,10 @@
                 </div>
             `;
             document.body.appendChild(modal);
+
+            if (window.PhoneDeskApps) {
+                window.PhoneDeskApps.mount(document.getElementById(`stream-apps-${serial}`), serial);
+            }
 
             // Connect WebSocket and start streaming
             connectWebSocketStream(serial, wsUrl);
@@ -1785,5 +2119,7 @@
         refreshDevices();
     </script>
     <script src="{{ url_for('static', filename='grid.js') }}"></script>
+    <script src="{{ url_for('static', filename='apps.js') }}"></script>
+    <script src="{{ url_for('static', filename='automation.js') }}"></script>
 </body>
 </html>

@@ -2,7 +2,8 @@
 Database models and session management for PhoneDesk
 """
 
-from sqlalchemy import create_engine, Column, Integer, String, DateTime
+from sqlalchemy import create_engine, Column, Integer, String, DateTime, Text
+import json
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 from datetime import datetime
@@ -33,6 +34,37 @@ class Phone(Base):
             'notes': self.notes,
             'last_seen': self.last_seen.isoformat() if self.last_seen else None
         }
+
+class Workflow(Base):
+    """A saved multi-step UI test workflow (steps stored as JSON)."""
+    __tablename__ = 'workflows'
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String, unique=True, nullable=False)
+    description = Column(String, default="")
+    steps_json = Column(Text, nullable=False, default="[]")
+    created_at = Column(DateTime, default=datetime.now)
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now)
+
+    @property
+    def steps(self):
+        try:
+            return json.loads(self.steps_json or "[]")
+        except ValueError:
+            return []
+
+    def to_dict(self, include_steps=True):
+        data = {
+            'id': self.id,
+            'name': self.name,
+            'description': self.description or '',
+            'step_count': len(self.steps),
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+        }
+        if include_steps:
+            data['steps'] = self.steps
+        return data
 
 # Initialize database
 engine = create_engine('sqlite:///phonedesk.db', echo=False)

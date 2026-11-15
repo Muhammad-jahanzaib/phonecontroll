@@ -1,7 +1,10 @@
 Flask==2.3.3
 SQLAlchemy==2.0.23
-adbutils==0.15.0
+adbutils
 watchdog==3.0.0
 flask-sock==0.7.0
 simple-websocket==1.1.0
 Pillow
+av
+uiautomator2>=3.7
+mcp>=2
