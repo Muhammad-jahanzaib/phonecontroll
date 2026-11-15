@@ -2,12 +2,14 @@
 """
 Grid manager for PhoneDesk (Phase 3): multi-phone preview wall.
 
-One background worker per watched phone captures low-res JPEG previews
-(max_size=360, max_fps=5, quality=60) and keeps only the latest frame.
+One background worker per watched phone runs a low-res scrcpy video stream
+(max_size=360, max_fps=5), decodes it and keeps only the latest frame as a
+JPEG (quality=60). If scrcpy cannot start, it falls back to ADB screenshots.
 A worker runs only while its tile is being requested by a browser and is
 not paused, so phones nobody is looking at cost no CPU.
 """
 
+import io
 import logging
 import threading
 import time
@@ -16,6 +18,7 @@ from flask import Blueprint, Response, jsonify, request
 
 from database import Session, Phone
 from screen_streamer import capture_frame
+from scrcpy_client import H264Decoder, ScrcpyError, ScrcpyVideoSession
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +28,7 @@ GRID_MAX_SIZE = 360
 GRID_MAX_FPS = 5
 GRID_QUALITY = 60
 GRID_MAX_TILES = 30
+GRID_BIT_RATE = 600_000
 IDLE_TIMEOUT = 10       # stop a worker when no browser asked for frames this long
 LIVE_WINDOW = 5         # a frame newer than this counts as "live"
 RECONNECT_WINDOW = 30   # after a disconnect, show "Reconnecting" this long
@@ -55,6 +59,8 @@ class GridManager:
                 'fail_count': 0,
                 'error': None,
                 'thread': None,
+                'engine': None,
+                'streaming': False,
             }
             self.tiles[serial] = tile
         return tile
@@ -91,43 +97,102 @@ class GridManager:
             thread.start()
             return tile
 
+    def _should_run(self, serial):
+        with self.lock:
+            tile = self._tile(serial)
+            if tile['paused'] or time.time() - tile['last_request'] > IDLE_TIMEOUT:
+                return False
+        return serial in self.live_status()
+
+    def _store_frame(self, serial, jpeg, width, height, engine):
+        with self.lock:
+            tile = self._tile(serial)
+            tile['frame'] = jpeg
+            tile['width'] = width
+            tile['height'] = height
+            tile['seq'] += 1
+            tile['frame_time'] = time.time()
+            tile['fail_count'] = 0
+            tile['error'] = None
+            tile['engine'] = engine
+
+    def _fail(self, serial, message):
+        with self.lock:
+            tile = self._tile(serial)
+            tile['fail_count'] += 1
+            tile['error'] = message
+
     def _worker(self, serial):
         logger.info(f"Grid preview started for {serial}")
+        scrcpy_failures = 0
         try:
-            while True:
-                with self.lock:
-                    tile = self._tile(serial)
-                    idle = time.time() - tile['last_request'] > IDLE_TIMEOUT
-                    if tile['paused'] or idle:
-                        return
-                if serial not in self.live_status():
-                    return
-
-                started = time.time()
-                try:
-                    frame = capture_frame(serial, GRID_MAX_SIZE, GRID_QUALITY)
-                    with self.lock:
-                        tile['frame'] = frame['jpeg']
-                        tile['width'] = frame['width']
-                        tile['height'] = frame['height']
-                        tile['seq'] += 1
-                        tile['frame_time'] = time.time()
-                        tile['fail_count'] = 0
-                        tile['error'] = None
-                except Exception as e:
-                    with self.lock:
-                        tile['fail_count'] += 1
-                        tile['error'] = str(e)
-                    time.sleep(1)
-                    continue
-
-                delay = (1.0 / GRID_MAX_FPS) - (time.time() - started)
-                if delay > 0:
-                    time.sleep(delay)
+            while self._should_run(serial):
+                if scrcpy_failures < 2:
+                    if self._run_scrcpy(serial):
+                        scrcpy_failures = 0
+                    else:
+                        scrcpy_failures += 1
+                        time.sleep(1)
+                else:
+                    self._run_screencap(serial)
         finally:
             with self.lock:
-                self._tile(serial)['thread'] = None
+                tile = self._tile(serial)
+                tile['thread'] = None
+                tile['streaming'] = False
             logger.info(f"Grid preview stopped for {serial}")
+
+    def _run_scrcpy(self, serial):
+        """One low-res scrcpy session. Returns True if it produced video."""
+        decoder = H264Decoder()
+        state = {'frames': 0}
+
+        def on_packet(kind, pts, data):
+            image = decoder.feed(kind, data)
+            if image is None:
+                return
+            buf = io.BytesIO()
+            image.save(buf, 'JPEG', quality=GRID_QUALITY)
+            self._store_frame(serial, buf.getvalue(), image.width, image.height, 'scrcpy')
+            state['frames'] += 1
+
+        video = ScrcpyVideoSession(serial, GRID_MAX_SIZE, GRID_MAX_FPS, GRID_BIT_RATE, on_packet=on_packet)
+        try:
+            video.start()
+        except ScrcpyError as e:
+            self._fail(serial, f"scrcpy: {e}")
+            return False
+
+        started = time.time()
+        try:
+            with self.lock:
+                self._tile(serial)['streaming'] = True
+            while video.alive and self._should_run(serial):
+                if not state['frames'] and time.time() - started > 8:
+                    self._fail(serial, 'scrcpy: no video received')
+                    return False
+                time.sleep(0.3)
+            if not state['frames']:
+                self._fail(serial, 'scrcpy: ' + (video.last_log() or 'stream closed'))
+            return state['frames'] > 0
+        finally:
+            with self.lock:
+                self._tile(serial)['streaming'] = False
+            video.stop()
+
+    def _run_screencap(self, serial):
+        """Fallback: one ADB screenshot, paced to the grid FPS."""
+        started = time.time()
+        try:
+            frame = capture_frame(serial, GRID_MAX_SIZE, GRID_QUALITY)
+            self._store_frame(serial, frame['jpeg'], frame['width'], frame['height'], 'screencap')
+        except Exception as e:
+            self._fail(serial, str(e))
+            time.sleep(1)
+            return
+        delay = (1.0 / GRID_MAX_FPS) - (time.time() - started)
+        if delay > 0:
+            time.sleep(delay)
 
     # ---------- pause / resume ----------
 
@@ -166,7 +231,7 @@ class GridManager:
                 if online:
                     if tile['paused']:
                         state = 'paused'
-                    elif tile['frame'] is not None and now - tile['frame_time'] < LIVE_WINDOW:
+                    elif tile['frame'] is not None and (tile['streaming'] or now - tile['frame_time'] < LIVE_WINDOW):
                         state = 'live'
                     elif tile['fail_count'] > 0:
                         state = 'reconnecting'
@@ -188,6 +253,7 @@ class GridManager:
                     'paused': tile['paused'],
                     'state': state,
                     'seq': tile['seq'],
+                    'engine': tile['engine'],
                     'error': tile['error'],
                 }
                 if group and entry['group'] != group:

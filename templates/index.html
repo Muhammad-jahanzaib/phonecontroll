@@ -1413,7 +1413,10 @@
         }
 
         function connectWebSocketStream(serial, wsUrl) {
-            const ws = new WebSocket(wsUrl);
+            // H.264 + WebCodecs when the browser has it, JPEG frames otherwise
+            const useWebCodecs = typeof window.VideoDecoder === 'function';
+            const ws = new WebSocket(wsUrl + (useWebCodecs ? '?mode=h264' : '?mode=jpeg'));
+            ws.binaryType = 'arraybuffer';
             activeStreamSocket = ws;
             const canvas = document.getElementById(`stream-canvas-${serial}`);
             const ctx = canvas.getContext('2d');
@@ -1460,9 +1463,103 @@
                 setStatus('Streaming');
             };
 
+            // ---------- H.264 video (scrcpy-server -> WebCodecs) ----------
+            let decoder = null;
+            let configData = null;      // SPS/PPS, sent again with every key frame
+            let waitingForKey = true;
+            let frameCount = 0;
+            let fpsWindowStart = performance.now();
+            let videoLabel = '';
+
+            const codecFromConfig = (bytes) => {
+                // Find the SPS (NAL type 7) and build "avc1.PPCCLL" from it
+                for (let i = 0; i + 4 < bytes.length; i++) {
+                    if (bytes[i] === 0 && bytes[i + 1] === 0 && bytes[i + 2] === 1 && (bytes[i + 3] & 0x1f) === 7) {
+                        return 'avc1.' + [bytes[i + 4], bytes[i + 5], bytes[i + 6]]
+                            .map(b => b.toString(16).padStart(2, '0')).join('');
+                    }
+                }
+                return 'avc1.64001f';
+            };
+
+            const closeDecoder = () => {
+                if (decoder && decoder.state !== 'closed') {
+                    try { decoder.close(); } catch (e) {}
+                }
+                decoder = null;
+            };
+
+            const openDecoder = (codec) => {
+                closeDecoder();
+                waitingForKey = true;
+                decoder = new VideoDecoder({
+                    output: (frame) => {
+                        // Fill the whole 340x740 box, no letterbox borders
+                        ctx.drawImage(frame, 0, 0, canvas.width, canvas.height);
+                        videoLabel = `${frame.displayWidth}x${frame.displayHeight}`;
+                        frame.close();
+                        frameCount++;
+                        const now = performance.now();
+                        if (now - fpsWindowStart >= 1000) {
+                            const fps = Math.round(frameCount * 1000 / (now - fpsWindowStart));
+                            setStatus(`Streaming ${videoLabel} H.264, ${fps} FPS, phone ${frameWidth}x${frameHeight}`);
+                            frameCount = 0;
+                            fpsWindowStart = now;
+                        }
+                    },
+                    error: (e) => {
+                        console.error('Video decoder error:', e);
+                        setStatus(`Video decoder error: ${e.message}`);
+                        waitingForKey = true;
+                    }
+                });
+                decoder.configure({ codec, optimizeForLatency: true });
+            };
+
+            const handleVideoPacket = (buffer) => {
+                const bytes = new Uint8Array(buffer);
+                const kind = bytes[0];                       // 0 config, 1 key frame, 2 delta frame
+                const pts = Number(new DataView(buffer).getBigUint64(1));
+                const payload = bytes.subarray(9);
+
+                if (kind === 0) {
+                    configData = payload.slice();
+                    openDecoder(codecFromConfig(configData));
+                    return;
+                }
+                if (!decoder || decoder.state !== 'configured') return;
+
+                if (kind === 1) {
+                    const data = new Uint8Array(configData.length + payload.length);
+                    data.set(configData, 0);
+                    data.set(payload, configData.length);
+                    decoder.decode(new EncodedVideoChunk({ type: 'key', timestamp: pts, data }));
+                    waitingForKey = false;
+                } else if (!waitingForKey) {
+                    decoder.decode(new EncodedVideoChunk({ type: 'delta', timestamp: pts, data: payload }));
+                }
+            };
+
             ws.onmessage = (event) => {
+                if (event.data instanceof ArrayBuffer) {
+                    try {
+                        handleVideoPacket(event.data);
+                    } catch (e) {
+                        console.error('Error handling video packet:', e);
+                    }
+                    return;
+                }
                 try {
                     const message = JSON.parse(event.data);
+
+                    if (message.type === 'info') {
+                        // Real phone size for click mapping; new video size after a rotation
+                        frameWidth = message.real_width;
+                        frameHeight = message.real_height;
+                        syncSettings(message);
+                        setStatus(`Streaming ${message.video_width}x${message.video_height}, phone ${frameWidth}x${frameHeight}`);
+                        return;
+                    }
 
                     if (message.type === 'error') {
                         setStatus(`Capture error: ${message.message}`);
@@ -1506,6 +1603,7 @@
             ws.onclose = () => {
                 console.log(`WebSocket closed for ${serial}`);
                 setStatus('Stream closed');
+                closeDecoder();
                 if (activeStreamSocket === ws) activeStreamSocket = null;
             };
 

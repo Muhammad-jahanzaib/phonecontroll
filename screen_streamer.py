@@ -2,10 +2,15 @@
 """
 Screen streaming module for PhoneDesk (Phase 2).
 
-Frames are captured with `adb exec-out screencap -p`, resized and encoded as
-JPEG with Pillow, then pushed to the browser over a WebSocket.
+Video comes from scrcpy-server as H.264 and is pushed to the browser over a
+WebSocket. The browser decodes it with WebCodecs and draws it on a canvas.
 
-Every frame payload carries the phone's real screen size (`real_width`,
+Two fallbacks keep the stream working everywhere:
+  - `?mode=jpeg` on the WebSocket: the server decodes the H.264 itself and
+    sends JPEG frames (for browsers without WebCodecs).
+  - If scrcpy cannot start, frames are captured with `adb exec-out screencap`.
+
+Every info and frame payload carries the phone's real screen size (`real_width`,
 `real_height` from `wm size`) so the browser can map clicks to real pixels
 no matter what stream resolution is in use.
 """
@@ -14,13 +19,18 @@ import base64
 import io
 import json
 import logging
+import queue
 import re
+import struct
 import subprocess
 import threading
 import time
 
+from flask import request
 from flask_sock import Sock
 from PIL import Image
+
+from scrcpy_client import H264Decoder, ScrcpyError, ScrcpyVideoSession
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +38,8 @@ MIN_SIZE, MAX_SIZE = 240, 1920
 MIN_FPS, MAX_FPS = 1, 30
 DEFAULT_SIZE, DEFAULT_FPS, DEFAULT_QUALITY = 1080, 15, 70
 SIZE_CACHE_SECONDS = 30
+
+PACKET_CODES = {'config': 0, 'key': 1, 'delta': 2}
 
 _size_cache = {}  # serial -> (width, height, timestamp)
 _size_lock = threading.Lock()
@@ -66,6 +78,25 @@ def get_real_size(serial):
     except Exception as e:
         logger.warning(f"Could not read wm size for {serial}: {e}")
     return None
+
+
+def oriented_real_size(serial, width, height):
+    """Real screen size, turned to match a frame of the given shape."""
+    real_w, real_h = get_real_size(serial) or (width, height)
+    # `wm size` is always reported in portrait. Swap when the screen is rotated.
+    if (width > height) != (real_w > real_h):
+        real_w, real_h = real_h, real_w
+    return real_w, real_h
+
+
+def bit_rate_for(max_size):
+    if max_size >= 1080:
+        return 6_000_000
+    if max_size >= 720:
+        return 4_000_000
+    if max_size >= 480:
+        return 2_000_000
+    return 1_000_000
 
 
 def capture_frame(serial, max_size=DEFAULT_SIZE, quality=DEFAULT_QUALITY):
@@ -137,6 +168,9 @@ class ScreenStreamer:
                     'max_size': DEFAULT_SIZE,
                     'max_fps': DEFAULT_FPS,
                     'quality': DEFAULT_QUALITY,
+                    'mode': 'h264',
+                    'engine': None,
+                    'generation': 0,
                     'frames_sent': 0,
                     'last_error': None,
                     'started_at': time.time(),
@@ -154,10 +188,13 @@ class ScreenStreamer:
             session = self.streams.get(serial)
             if session is None:
                 return None
+            before = (session['max_size'], session['max_fps'])
             if max_size is not None:
                 session['max_size'] = clamp(max_size, MIN_SIZE, MAX_SIZE, session['max_size'])
             if max_fps is not None:
                 session['max_fps'] = clamp(max_fps, MIN_FPS, MAX_FPS, session['max_fps'])
+            if (session['max_size'], session['max_fps']) != before:
+                session['generation'] += 1   # the video loop restarts with the new values
             return {'max_size': session['max_size'], 'max_fps': session['max_fps']}
 
     def stop_stream(self, serial):
@@ -187,6 +224,8 @@ class ScreenStreamer:
                 'connected': session['connected'],
                 'max_size': session['max_size'],
                 'max_fps': session['max_fps'],
+                'mode': session['mode'],
+                'engine': session['engine'],
                 'frames_sent': session['frames_sent'],
                 'last_error': session['last_error'],
             }
@@ -200,6 +239,7 @@ class ScreenStreamer:
         def stream_socket(ws, serial):
             logger.info(f"WebSocket connection established for device {serial}")
             session = self.create_session(serial)
+            session['mode'] = 'jpeg' if request.args.get('mode') == 'jpeg' else 'h264'
 
             old_ws = session.get('ws')
             if old_ws is not None and old_ws is not ws:
@@ -211,7 +251,7 @@ class ScreenStreamer:
             session['connected'] = True
 
             sender = threading.Thread(
-                target=self._frame_loop, args=(serial, session, ws), daemon=True
+                target=self._stream_loop, args=(serial, session, ws), daemon=True
             )
             sender.start()
 
@@ -231,8 +271,124 @@ class ScreenStreamer:
                             del self.streams[serial]
                     logger.info(f"Stream session ended for {serial}")
 
+    def _stream_loop(self, serial, session, ws):
+        """Run the scrcpy video stream. Fall back to screenshots if scrcpy fails twice."""
+        failures = 0
+        while session['active'] and session.get('ws') is ws:
+            if failures >= 2:
+                logger.warning(f"scrcpy unavailable for {serial}, using screenshot fallback")
+                self._frame_loop(serial, session, ws)
+                return
+            outcome = self._scrcpy_loop(serial, session, ws)
+            if outcome == 'stop':
+                return
+            if outcome == 'failed':
+                failures += 1
+                time.sleep(0.5)
+            else:
+                failures = 0
+
+    def _send_info(self, serial, session, ws, video_size):
+        width, height = video_size
+        real_w, real_h = oriented_real_size(serial, width, height)
+        ws.send(json.dumps({
+            'type': 'info',
+            'mode': session['mode'],
+            'engine': 'scrcpy',
+            'video_width': width,
+            'video_height': height,
+            'real_width': real_w,
+            'real_height': real_h,
+            'max_size': session['max_size'],
+            'max_fps': session['max_fps'],
+        }))
+        return real_w, real_h
+
+    def _scrcpy_loop(self, serial, session, ws):
+        """
+        One scrcpy session. Returns:
+          'restart' settings changed or the stream ended after working
+          'failed'  scrcpy did not start or never produced a frame
+          'stop'    the browser went away
+        """
+        packets = queue.Queue()
+        generation = session['generation']
+        video = ScrcpyVideoSession(
+            serial, session['max_size'], session['max_fps'],
+            bit_rate_for(session['max_size']),
+            on_packet=lambda kind, pts, data: packets.put((kind, pts, data))
+        )
+        try:
+            video.start()
+        except ScrcpyError as e:
+            session['last_error'] = f"scrcpy: {e}"
+            logger.warning(f"scrcpy start failed for {serial}: {e}")
+            return 'failed'
+
+        session['engine'] = 'scrcpy'
+        decoder = H264Decoder() if session['mode'] == 'jpeg' else None
+        real = (0, 0)
+        got_frame = False
+        started = time.time()
+        logger.info(f"scrcpy stream started for {serial} ({session['max_size']}px, {session['max_fps']} fps, {session['mode']})")
+        try:
+            while session['active'] and session.get('ws') is ws:
+                if session['generation'] != generation:
+                    return 'restart'
+                try:
+                    kind, pts, data = packets.get(timeout=0.5)
+                except queue.Empty:
+                    if not got_frame and time.time() - started > 8:
+                        session['last_error'] = 'scrcpy: no video received'
+                        return 'failed'
+                    continue
+
+                if kind == 'closed':
+                    if got_frame:
+                        time.sleep(0.5)
+                        return 'restart'
+                    session['last_error'] = 'scrcpy: ' + (video.last_log() or 'stream closed')
+                    return 'failed'
+
+                try:
+                    if kind == 'session':
+                        real = self._send_info(serial, session, ws, data)
+                        if decoder is not None:
+                            decoder.feed(kind, data)
+                        continue
+                    if decoder is None:
+                        ws.send(bytes([PACKET_CODES[kind]]) + struct.pack('>Q', pts) + data)
+                    else:
+                        image = decoder.feed(kind, data)
+                        if image is not None:
+                            buf = io.BytesIO()
+                            image.save(buf, 'JPEG', quality=session['quality'])
+                            ws.send(json.dumps({
+                                'type': 'screenshot',
+                                'format': 'jpeg',
+                                'data': base64.b64encode(buf.getvalue()).decode('ascii'),
+                                'width': image.width,
+                                'height': image.height,
+                                'real_width': real[0] or image.width,
+                                'real_height': real[1] or image.height,
+                                'max_size': session['max_size'],
+                                'max_fps': session['max_fps'],
+                            }))
+                except Exception as e:
+                    logger.info(f"Video send stopped for {serial}: {e}")
+                    return 'stop'
+
+                if kind in ('key', 'delta'):
+                    got_frame = True
+                    session['frames_sent'] += 1
+                    session['last_error'] = None
+            return 'stop'
+        finally:
+            video.stop()
+
     def _frame_loop(self, serial, session, ws):
-        """Capture frames and push them to one WebSocket client."""
+        """Fallback: capture screenshots and push them to one WebSocket client."""
+        session['engine'] = 'screencap'
         while session['active'] and session.get('ws') is ws:
             started = time.time()
             try:

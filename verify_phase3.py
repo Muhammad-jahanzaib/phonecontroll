@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verification for Phase 2 polish + Phase 3 grid. Run while the server is up:
+"""Verification for Phase 2 (scrcpy H.264 streaming) + Phase 3 grid. Run while the server is up:
     venv/bin/python verify_phase3.py
 Does not send any taps or key presses to the phones."""
 import io
@@ -11,6 +11,9 @@ import time
 import urllib.error
 import urllib.request
 import base64
+import struct
+
+import av
 
 from PIL import Image
 from simple_websocket import Client
@@ -74,11 +77,73 @@ def read_frame(ws):
             return msg
 
 
-ws = Client.connect(start['ws_url'])
+# --- H.264 mode (what the browser uses with WebCodecs) ---
+t0 = time.time()
+ws = Client.connect(start['ws_url'] + '?mode=h264')
+info, config, key, first_frame_at, binary = None, None, None, None, 0
+deadline = time.time() + 12
+while time.time() < deadline and key is None:
+    msg = ws.receive(timeout=12)
+    if isinstance(msg, str):
+        data = json.loads(msg)
+        if data.get('type') == 'info':
+            info = data
+    elif msg:
+        binary += 1
+        if msg[0] == 0:
+            config = msg[9:]
+        elif msg[0] == 1:
+            key = msg[9:]
+            first_frame_at = time.time() - t0
+check('H.264: info message with engine scrcpy', info is not None and info.get('engine') == 'scrcpy',
+      str({k: info.get(k) for k in ('engine', 'video_width', 'video_height')}) if info else 'no info')
+check('H.264: info carries real_width / real_height matching `wm size`',
+      info is not None and sorted((info['real_width'], info['real_height'])) == sorted(wm_size),
+      f"{info.get('real_width')}x{info.get('real_height')}" if info else '')
+check('H.264: config packet has SPS', config is not None and b'\x00\x00\x01\x67' in config.replace(b'\x00\x00\x00\x01', b'\x00\x00\x01'))
+check('H.264: key frame received', key is not None, f"first frame after {first_frame_at:.2f}s" if first_frame_at else '')
+decoded = None
+if config and key:
+    codec = av.CodecContext.create('h264', 'r')
+    out = codec.decode(av.Packet(config + key)) or codec.decode(None)
+    decoded = out[0] if out else None
+check('H.264: key frame decodes to a picture within max_size 1080',
+      decoded is not None and max(decoded.width, decoded.height) <= 1080,
+      f"{decoded.width}x{decoded.height}" if decoded is not None else 'not decodable')
+status, _, raw = http('GET', f'/api/device/{serial}/stream/status')
+st = js(raw)
+check('stream/status reports scrcpy engine, h264 mode', st.get('engine') == 'scrcpy' and st.get('mode') == 'h264', str({k: st.get(k) for k in ('engine', 'mode', 'frames_sent')}))
+http('POST', f'/api/device/{serial}/stream/settings', {'max_size': 480, 'max_fps': 10})
+info2, key2 = None, None
+deadline = time.time() + 12
+while time.time() < deadline and (info2 is None or key2 is None):
+    try:
+        msg = ws.receive(timeout=12)
+    except Exception:
+        break
+    if isinstance(msg, str):
+        data = json.loads(msg)
+        if data.get('type') == 'info' and data.get('max_size') == 480:
+            info2 = data
+    elif msg and msg[0] == 1 and info2 is not None:
+        key2 = msg
+check('H.264: Apply Settings restarts video at the new size',
+      info2 is not None and key2 is not None and max(info2['video_width'], info2['video_height']) <= 480,
+      f"{info2['video_width']}x{info2['video_height']}" if info2 else '')
+try:
+    ws.close()
+except Exception:
+    pass
+time.sleep(1.5)
+
+# --- JPEG mode (fallback for browsers without WebCodecs) ---
+status, _, raw = http('POST', f'/api/device/{serial}/stream/start', {'max_size': 1080, 'max_fps': 10})
+start = js(raw)
+ws = Client.connect(start['ws_url'] + '?mode=jpeg')
 frames = [read_frame(ws) for _ in range(3)]
 f = frames[-1]
 jpeg = base64.b64decode(f['data'])
-check('WebSocket delivers 3 JPEG frames', all(base64.b64decode(x['data'])[:2] == b'\xff\xd8' for x in frames))
+check('JPEG mode: WebSocket delivers 3 JPEG frames', all(base64.b64decode(x['data'])[:2] == b'\xff\xd8' for x in frames))
 check('Frames carry real_width / real_height', all('real_width' in x and 'real_height' in x for x in frames),
       f"{f.get('real_width')}x{f.get('real_height')}")
 check('real size matches `wm size`', sorted((f['real_width'], f['real_height'])) == sorted(wm_size),
@@ -150,15 +215,19 @@ if first:
     size = Image.open(io.BytesIO(first)).size
     check('Grid frame is low-res (max 360px)', max(size) <= 360, f"{size[0]}x{size[1]}, {len(first)} bytes")
 
-count, t0 = 0, time.time()
-while time.time() - t0 < 5:
+count, t0 = 1, time.time()
+while time.time() - t0 < 3:
     status, headers, raw = http('GET', f'/api/grid/frame/{serial}?since={seq}')
     if status == 200:
         count += 1
         seq = int(headers['X-Frame-Seq'])
-    time.sleep(0.05)
-fps = count / 5
-check('Grid preview is live and capped at 5 FPS', 0 < fps <= 5.5, f"{fps:.1f} FPS measured")
+    time.sleep(0.03)
+fps = count / 3
+check('Grid preview never exceeds 5 FPS', fps <= 5.5, f"{count} frames in 3s on a still screen")
+status, _, raw = http('GET', '/api/grid/devices')
+entry = next(d for d in js(raw)['devices'] if d['serial'] == serial)
+check('Grid preview uses scrcpy and shows "live"', entry.get('engine') == 'scrcpy' and entry['state'] == 'live',
+      str({k: entry.get(k) for k in ('engine', 'state')}))
 status, headers, raw = http('GET', f'/api/grid/frame/{serial}?since={seq + 1000}')
 check('No duplicate frame when nothing is new (204)', status == 204)
 
