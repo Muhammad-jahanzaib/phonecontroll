@@ -218,6 +218,65 @@
             color: #333;
         }
         
+        /* Modal styles */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        
+        .modal-content {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            min-width: 400px;
+        }
+        
+        .modal-content h3 {
+            margin-top: 0;
+            margin-bottom: 15px;
+        }
+        
+        .modal-input {
+            width: 100%;
+            padding: 8px;
+            margin-bottom: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        
+        .modal-buttons button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        .modal-buttons button:first-child {
+            background: #17a2b8;
+            color: white;
+        }
+        
+        .modal-buttons .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+        
         .loading {
             text-align: center;
             padding: 40px;
@@ -273,6 +332,9 @@
                 <button class="btn btn-success" onclick="batchAction('screenshot')">Screenshot All</button>
                 <button class="btn btn-warning" onclick="batchAction('home')">Home All</button>
                 <button class="btn btn-danger" onclick="batchAction('reboot')">Reboot All</button>
+                <button class="btn btn-info" onclick="showBatchInstallApk()">Install APK</button>
+                <button class="btn btn-info" onclick="showBatchPushFile()">Push File</button>
+                <button class="btn btn-info" onclick="showBatchShellCommand()">Shell Command</button>
             </div>
         </div>
         
@@ -451,6 +513,191 @@
                 console.error('Error launching scrcpy:', error);
                 showToast('Error launching scrcpy', 'error');
             }
+        }
+        
+        // New batch action functions
+        function showBatchInstallApk() {
+            const modal = document.createElement('div');
+            modal.className = 'modal';
+            modal.innerHTML = `
+                <div class="modal-content">
+                    <h3>Batch Install APK</h3>
+                    <input type="text" id="apkFilePath" placeholder="/path/to/app.apk" class="modal-input">
+                    <div class="modal-buttons">
+                        <button onclick="batchInstallApk()">Install</button>
+                        <button onclick="closeModal()" class="btn-secondary">Cancel</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+        
+        function showBatchPushFile() {
+            const modal = document.createElement('div');
+            modal.className = 'modal';
+            modal.innerHTML = `
+                <div class="modal-content">
+                    <h3>Batch Push File</h3>
+                    <input type="text" id="pushFilePath" placeholder="/path/to/local/file" class="modal-input">
+                    <input type="text" id="pushRemotePath" placeholder="/sdcard/remote/path" class="modal-input">
+                    <div class="modal-buttons">
+                        <button onclick="batchPushFile()">Push</button>
+                        <button onclick="closeModal()" class="btn-secondary">Cancel</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+        
+        function showBatchShellCommand() {
+            const modal = document.createElement('div');
+            modal.className = 'modal';
+            modal.innerHTML = `
+                <div class="modal-content">
+                    <h3>Batch Shell Command</h3>
+                    <input type="text" id="shellCommand" placeholder="ls /sdcard" class="modal-input">
+                    <div class="modal-buttons">
+                        <button onclick="batchShellCommand()">Execute</button>
+                        <button onclick="closeModal()" class="btn-secondary">Cancel</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+        
+        function closeModal() {
+            const modal = document.querySelector('.modal');
+            if (modal) {
+                modal.remove();
+            }
+        }
+        
+        async function batchInstallApk() {
+            const filePath = document.getElementById('apkFilePath').value;
+            if (!filePath) {
+                showToast('Please enter APK file path', 'error');
+                return;
+            }
+            
+            const selectedDevices = getSelectedDevices();
+            if (selectedDevices.length === 0) {
+                showToast('Please select at least one device', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/batch/install_apk', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        devices: selectedDevices,
+                        file_path: filePath
+                    })
+                });
+                
+                const results = await response.json();
+                const successful = results.filter(r => r.success).length;
+                const failed = results.filter(r => !r.success).length;
+                
+                showToast(`APK install: ${successful} successful, ${failed} failed`);
+                closeModal();
+            } catch (error) {
+                console.error('Error installing APK:', error);
+                showToast('Error installing APK', 'error');
+            }
+        }
+        
+        async function batchPushFile() {
+            const filePath = document.getElementById('pushFilePath').value;
+            const remotePath = document.getElementById('pushRemotePath').value;
+            
+            if (!filePath || !remotePath) {
+                showToast('Please enter both file paths', 'error');
+                return;
+            }
+            
+            const selectedDevices = getSelectedDevices();
+            if (selectedDevices.length === 0) {
+                showToast('Please select at least one device', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/batch/push_file', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        devices: selectedDevices,
+                        file_path: filePath,
+                        remote_path: remotePath
+                    })
+                });
+                
+                const results = await response.json();
+                const successful = results.filter(r => r.success).length;
+                const failed = results.filter(r => !r.success).length;
+                
+                showToast(`File push: ${successful} successful, ${failed} failed`);
+                closeModal();
+            } catch (error) {
+                console.error('Error pushing file:', error);
+                showToast('Error pushing file', 'error');
+            }
+        }
+        
+        async function batchShellCommand() {
+            const command = document.getElementById('shellCommand').value;
+            if (!command) {
+                showToast('Please enter a command', 'error');
+                return;
+            }
+            
+            const selectedDevices = getSelectedDevices();
+            if (selectedDevices.length === 0) {
+                showToast('Please select at least one device', 'error');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/batch/shell_command', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        devices: selectedDevices,
+                        command: command
+                    })
+                });
+                
+                const results = await response.json();
+                const successful = results.filter(r => r.success).length;
+                const failed = results.filter(r => !r.success).length;
+                
+                // Show detailed results for shell commands
+                if (successful > 0) {
+                    const resultText = results.map(r => 
+                        `${r.serial}: ${r.success ? r.result || 'Success' : r.error}`
+                    ).join('\n');
+                    showToast(`Shell command results:\n${resultText}`, 'info', 10000);
+                } else {
+                    showToast(`Shell command: ${successful} successful, ${failed} failed`);
+                }
+                
+                closeModal();
+            } catch (error) {
+                console.error('Error executing shell command:', error);
+                showToast('Error executing shell command', 'error');
+            }
+        }
+        
+        function getSelectedDevices() {
+            return Array.from(document.querySelectorAll('input[type="checkbox"]:checked'))
+                .map(cb => cb.value);
         }
         
         let autoRefreshInterval = setInterval(refreshDevices, 5000);

@@ -76,6 +76,58 @@ def batch_action():
     
     return jsonify(results)
 
+@app.route('/api/batch/install_apk', methods=['POST'])
+def batch_install_apk():
+    """Batch install APK on multiple devices"""
+    data = request.get_json()
+    device_serials = data.get('devices', [])
+    file_path = data.get('file_path')
+    
+    if not file_path or not device_serials:
+        return jsonify({'error': 'File path and devices required'}), 400
+    
+    results = []
+    for serial in device_serials:
+        result = execute_device_action(serial, 'install_apk', {'file_path': file_path})
+        results.append(result)
+    
+    return jsonify(results)
+
+@app.route('/api/batch/push_file', methods=['POST'])
+def batch_push_file():
+    """Batch push file to multiple devices"""
+    data = request.get_json()
+    device_serials = data.get('devices', [])
+    file_path = data.get('file_path')
+    remote_path = data.get('remote_path')
+    
+    if not file_path or not remote_path or not device_serials:
+        return jsonify({'error': 'File path, remote path, and devices required'}), 400
+    
+    results = []
+    for serial in device_serials:
+        result = execute_device_action(serial, 'push_file', {'file_path': file_path, 'remote_path': remote_path})
+        results.append(result)
+    
+    return jsonify(results)
+
+@app.route('/api/batch/shell_command', methods=['POST'])
+def batch_shell_command():
+    """Batch execute shell command on multiple devices"""
+    data = request.get_json()
+    device_serials = data.get('devices', [])
+    command = data.get('command')
+    
+    if not command or not device_serials:
+        return jsonify({'error': 'Command and devices required'}), 400
+    
+    results = []
+    for serial in device_serials:
+        result = execute_device_action(serial, 'shell_command', {'command': command})
+        results.append(result)
+    
+    return jsonify(results)
+
 @app.route('/api/device/<serial>/scrcpy', methods=['POST'])
 def launch_scrcpy(serial):
     """Launch scrcpy for device"""
