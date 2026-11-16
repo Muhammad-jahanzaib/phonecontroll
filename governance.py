@@ -17,6 +17,7 @@ Typed text and clipboard contents are not stored, only their length.
 
 import json
 import logging
+import random
 import re
 import threading
 import time
@@ -400,7 +401,9 @@ def run_on_device(actor_name, serial, steps, label, max_retries=0, retry_delay=5
                 retries_used += 1
                 audit(actor_name, serial, f"step.{step.get('type')}", False,
                       f"{label} step {index + 1}, retry {attempt} of {max_retries}", outcome.get('error'))
-                time.sleep(max(0, retry_delay))
+                # Add jitter to retry delay to make it more human-like
+                jittered_delay = max(0, retry_delay * random.uniform(0.8, 1.2))
+                time.sleep(jittered_delay)
             outcome['step'] = index + 1
             outcome['attempts'] = attempt
             results.append(outcome)

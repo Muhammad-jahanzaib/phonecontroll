@@ -1070,6 +1070,7 @@
             <button class="tab-btn" id="tab-btn-automation" onclick="switchTab('automation')">Automation</button>
             <button class="tab-btn" id="tab-btn-schedules" onclick="switchTab('schedules')">Schedules</button>
             <button class="tab-btn" id="tab-btn-governance" onclick="switchTab('governance')">Governance</button>
+            <button class="tab-btn" id="tab-btn-ig-workflows" onclick="switchTab('ig-workflows')">IG Workflows</button>
             <button class="tab-btn" id="tab-btn-team" onclick="switchTab('team')">Team &amp; Health</button>
         </div>
 
@@ -1173,6 +1174,7 @@
             </div>
         </div>
 
+        <div id="tab-ig-workflows" style="display: none;"></div>
         <div id="tab-schedules" style="display: none;"></div>
         <div id="tab-governance" style="display: none;"></div>
         <div id="tab-team" style="display: none;"></div>
@@ -1599,6 +1601,7 @@
             automation: 'PhoneDeskAutomation',
             schedules: 'PhoneDeskSchedules',
             governance: 'PhoneDeskGovernance',
+            'ig-workflows': 'PhoneDeskIGWorkflows',
             team: 'PhoneDeskTeam'
         };
 
@@ -2237,6 +2240,7 @@
     <script src="{{ url_for('static', filename='automation.js') }}"></script>
     <script src="{{ url_for('static', filename='schedules.js') }}"></script>
     <script src="{{ url_for('static', filename='governance.js') }}"></script>
+    <script src="{{ url_for('static', filename='ig_workflows.js') }}"></script>
     <script src="{{ url_for('static', filename='team.js') }}"></script>
     <script>loadAuthStatus();</script>
 </body>

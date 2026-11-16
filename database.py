@@ -2,7 +2,7 @@
 Database models and session management for PhoneDesk
 """
 
-from sqlalchemy import create_engine, Column, Integer, String, DateTime, Text
+from sqlalchemy import create_engine, event, Column, Integer, String, DateTime, Text
 import json
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
@@ -74,7 +74,28 @@ class Setting(Base):
     value = Column(Text, nullable=False, default="null")
 
 # Initialize database
-engine = create_engine('sqlite:///phonedesk.db', echo=False, connect_args={'timeout': 15})
+# SQLite with many threads (device poller, scheduler workers, audit log, web requests):
+# - WAL mode lets readers keep reading while one thread writes
+# - busy_timeout makes a writer wait up to 10 s for another writer instead of
+#   failing at once with "database is locked"
+# - each unit of work opens its own short-lived Session and closes it, so no
+#   session or connection is ever shared between threads
+engine = create_engine('sqlite:///phonedesk.db', echo=False,
+                       connect_args={'timeout': 15, 'check_same_thread': False},
+                       pool_pre_ping=True)
+
+
+@event.listens_for(engine, 'connect')
+def _sqlite_pragmas(dbapi_connection, connection_record):
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute('PRAGMA journal_mode=WAL')
+        cursor.execute('PRAGMA busy_timeout=10000')
+        cursor.execute('PRAGMA synchronous=NORMAL')
+    finally:
+        cursor.close()
+
+
 Session = sessionmaker(bind=engine)
 Base.metadata.create_all(engine)
 

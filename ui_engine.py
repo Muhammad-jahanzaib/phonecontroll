@@ -20,6 +20,8 @@ import subprocess
 import threading
 import time
 import xml.etree.ElementTree as ET
+import random
+import math
 from concurrent.futures import ThreadPoolExecutor
 
 import uiautomator2 as u2
@@ -39,6 +41,7 @@ SELECTOR_KEYS = ('text', 'textContains', 'resourceId', 'description', 'descripti
 ACTION_FIELDS = {
     'tap': ('x_pct', 'y_pct'),
     'swipe': ('x1_pct', 'y1_pct', 'x2_pct', 'y2_pct'),
+    'human_swipe': ('x1_pct', 'y1_pct', 'x2_pct', 'y2_pct'),
     'text': ('text',),
     'key': ('key',),
     'tap_element': (),
@@ -47,6 +50,7 @@ ACTION_FIELDS = {
     'launch_app': ('package',),
     'stop_app': ('package',),
     'wait': ('seconds',),
+    'random_delay': ('min_sec', 'max_sec'),
     'set_clipboard': ('text',),
 }
 ELEMENT_ACTIONS = ('tap_element', 'type_element', 'wait_element')
@@ -99,6 +103,44 @@ def pct_to_px(size, x_pct, y_pct):
     x = min(max(float(x_pct), 0.0), 100.0)
     y = min(max(float(y_pct), 0.0), 100.0)
     return int(round(x / 100.0 * (width - 1))), int(round(y / 100.0 * (height - 1)))
+
+
+def bezier_curve(p0, p1, p2, t):
+    """Calculate point on quadratic Bezier curve at parameter t (0-1)."""
+    x = (1-t)**2 * p0[0] + 2*(1-t)*t * p1[0] + t**2 * p2[0]
+    y = (1-t)**2 * p0[1] + 2*(1-t)*t * p1[1] + t**2 * p2[1]
+    return int(round(x)), int(round(y))
+
+
+def generate_human_swipe_path(start_x, start_y, end_x, end_y, curve_strength=0.3):
+    """Generate a human-like curved swipe path using Bezier curves."""
+    # Calculate control point for curve
+    dx = end_x - start_x
+    dy = end_y - start_y
+    
+    # Randomize curve direction and strength
+    curve_dir = random.choice([-1, 1])
+    curve_magnitude = random.uniform(0.2, curve_strength)
+    
+    # Control point is perpendicular to the swipe direction
+    control_x = (start_x + end_x) / 2 + curve_dir * dy * curve_magnitude
+    control_y = (start_y + end_y) / 2 - curve_dir * dx * curve_magnitude
+    
+    # Generate points along the curve
+    points = []
+    for t in [i/20 for i in range(21)]:
+        point = bezier_curve((start_x, start_y), (control_x, control_y), (end_x, end_y), t)
+        points.append(point)
+    
+    return points
+
+
+def random_duration(min_ms, max_ms):
+    """Generate random duration with human-like variability."""
+    base = random.uniform(min_ms, max_ms)
+    # Add small random variations for human-like timing
+    variation = random.uniform(-0.1, 0.1) * base
+    return max(min_ms, min(max_ms, base + variation))
 
 
 # ---------- validation ----------
@@ -278,6 +320,50 @@ def run_action(serial, action, ready=None):
         elif kind == 'wait':
             go()
             time.sleep(float(action['seconds']))
+
+        elif kind == 'random_delay':
+            go()
+            min_sec = float(action['min_sec'])
+            max_sec = float(action['max_sec'])
+            delay = random.uniform(min_sec, max_sec)
+            time.sleep(delay)
+            result.update(delay_sec=delay)
+
+        elif kind == 'human_swipe':
+            size = screen_size(serial)
+            x1, y1 = pct_to_px(size, action['x1_pct'], action['y1_pct'])
+            x2, y2 = pct_to_px(size, action['x2_pct'], action['y2_pct'])
+            duration = min(max(float(action.get('duration_ms', 800)), 300), 2000) / 1000.0
+            
+            # Create a curved Bezier path for more human-like swipe
+            mid_x = (x1 + x2) / 2
+            mid_y = (y1 + y2) / 2
+            
+            # Add some random curvature to make it more human-like
+            curve_strength = random.uniform(0.1, 0.3)
+            curve_x = mid_x + random.uniform(-50, 50) * curve_strength
+            curve_y = mid_y + random.uniform(-50, 50) * curve_strength
+            
+            d = device(serial)
+            go()
+            
+            # Perform the curved swipe using multiple small swipes
+            steps = int(duration * 30)  # 30 steps per second
+            for i in range(steps):
+                t = i / (steps - 1)
+                x = bezier_curve((x1, y1), (curve_x, curve_y), (x2, y2), t)[0]
+                y = bezier_curve((x1, y1), (curve_x, curve_y), (x2, y2), t)[1]
+                
+                if i == 0:
+                    d.swipe(x1, y1, x, y, duration=duration/steps)
+                else:
+                    d.swipe(x, y, x, y, duration=duration/steps)
+                
+                # Add small random delays between micro-swipes for human-like variation
+                time.sleep(random.uniform(0.01, 0.03))
+            
+            result.update(start=[x1, y1], end=[x2, y2], duration_ms=int(duration * 1000), 
+                         screen=list(size), curved=True)
 
         elif kind == 'set_clipboard':
             d = device(serial)

@@ -8,3 +8,5 @@ venv/
 phonedesk.db
 screenshots/
 .secret_key
+phonedesk.db-wal
+phonedesk.db-shm

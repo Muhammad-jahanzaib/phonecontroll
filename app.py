@@ -19,6 +19,7 @@ from automation_api import automation_bp, init_automation
 import auth_telemetry
 import governance
 import scheduler_manager
+import ig_workflows
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -34,6 +35,7 @@ app.register_blueprint(controls_bp)
 app.register_blueprint(grid_bp)
 app.register_blueprint(inspector_bp)
 app.register_blueprint(automation_bp)
+app.register_blueprint(ig_workflows.ig_bp)
 
 # Global device status and lock
 device_status = {}
@@ -55,6 +57,7 @@ init_automation(get_live_device_status)
 auth_telemetry.init_app(app, get_live_device_status)
 governance.init_app(app, get_live_device_status)
 scheduler_manager.init_app(app, get_live_device_status)
+ig_workflows.init_app(app, get_live_device_status)
 screen_streamer.input_gate = governance.stream_input_gate
 screen_streamer.actor_provider = auth_telemetry.actor
 
